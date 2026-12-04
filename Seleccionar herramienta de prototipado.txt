@@ -1,0 +1,8 @@
+Herramienta de prototipado
+
+El equipo usará Figma como herramienta de prototipado, porque permite trabajar en conjunto en un mismo proyecto y ver los cambios de todos en tiempo real.
+
+Se creará un proyecto compartido en Figma con acceso para todo el equipo.
+
+Link del proyercto 
+https://www.figma.com/design/7P4seTqm9AvR5Qq3jMjt0j/Sin-t%C3%ADtulo?node-id=1-299&m=dev&t=AQSdMuWNRWkqJjlI-1
