@@ -1,23 +1,22 @@
 ---
 name: Tarea Scrum
-about: Plantilla para tareas del backlog de Zentra (Diseño Web II)
+about: Plantilla para tareas del plan Scrum de Contable (Diseño Web II)
 title: "[ID] Título breve de la tarea"
 labels: ""
 assignees: ""
 ---
 
-## ID y Contexto
+## Datos de la tarea
 - **ID en Paddock:** 
-- **Sprint:** (`sprint-1` / `sprint-2` / `sprint-3`)
+- **Responsable:** (Pedro / Cecilia / Fabricio / Andy / Jhoel / Cristian)
 - **Módulo:** (`m1-inicio` .. `m6-reportes`)
-- **Responsable:** 
-- **Depende de:** 
+- **Fecha de entrega:** 
 
 ## Descripción
-Describe qué se debe construir o entregar y la rama sugerida (`feature/<nro>-nombre`, `fix/<nro>-nombre`, `docs/<nro>-nombre`).
+Describe qué se debe construir o entregar y la rama asociada (`feature/<nro>-descripcion`, `fix/<nro>-descripcion`, `docs/<nro>-descripcion`).
 
-## Criterio de Terminado
-- [ ] Código integrado en `main` mediante Pull Request aprobado (`Closes #<issue>`).
-- [ ] Funciona correctamente con el caso contable de prueba.
-- [ ] Incluye interacción jQuery / AJAX / validación cuando corresponda.
-- [ ] El responsable comprende el código y puede explicarlo en defensa individual.
+## Criterio de terminado
+- [ ] Código integrado en `main` mediante PR aprobado (`Closes #<issue>`).
+- [ ] Pasa CI (`ruff check .`, `makemigrations --check --dry-run`, `python manage.py test`).
+- [ ] Funciona con el caso contable de prueba.
+- [ ] El responsable puede explicar su código en la defensa individual.
