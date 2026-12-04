@@ -1,0 +1,47 @@
+# Entornos virtuales y dependencias
+venv/
+.venv/
+env/
+ENV/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.installed.cfg
+*.egg
+dist/
+build/
+
+# Variables de entorno y secretos (mantener plantilla .env.example)
+.env
+.env.*
+!.env.example
+
+# Django & Bases de datos locales
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+media/
+
+# Testing y cobertura
+.coverage
+htmlcov/
+.pytest_cache/
+.tox/
+
+# IDEs y editores
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
