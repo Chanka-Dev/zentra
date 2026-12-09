@@ -2,7 +2,12 @@ name: CI Contable
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - 'feature/**'
+      - 'fix/**'
+      - 'docs/**'
+      - 'chore/**'
   pull_request:
 
 jobs:
