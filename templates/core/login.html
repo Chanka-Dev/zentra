@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Iniciar sesión – Contable{% endblock %}
 
@@ -16,7 +17,7 @@
           </div>
         {% endif %}
 
-        <form method="post" action="{% url 'login' %}" novalidate>
+        <form id="form-login" method="post" action="{% url 'login' %}" novalidate>
           {% csrf_token %}
           <div class="mb-3">
             <label for="id_username" class="form-label">Usuario</label>
@@ -29,6 +30,7 @@
               required
               autofocus
             >
+            <div id="error-username" class="invalid-feedback"></div>
           </div>
           <div class="mb-3">
             <label for="id_password" class="form-label">Contraseña</label>
@@ -40,6 +42,7 @@
               autocomplete="current-password"
               required
             >
+            <div id="error-password" class="invalid-feedback"></div>
           </div>
           {% if next %}
             <input type="hidden" name="next" value="{{ next }}">
@@ -50,4 +53,8 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modulos/login.js' %}"></script>
 {% endblock %}

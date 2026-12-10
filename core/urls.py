@@ -1,7 +1,14 @@
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 
-from .views import DashboardView
+from .views import (
+    DashboardView,
+    UsuariosListaView,
+    usuario_crear_json,
+    usuario_editar_json,
+    usuario_estado_json,
+    usuarios_datatable_json,
+)
 
 urlpatterns = [
     path("", DashboardView.as_view(), name="dashboard"),
@@ -14,4 +21,9 @@ urlpatterns = [
         name="login",
     ),
     path("logout/", LogoutView.as_view(), name="logout"),
+    path("usuarios/", UsuariosListaView.as_view(), name="usuarios_lista"),
+    path("usuarios/datos/", usuarios_datatable_json, name="usuarios_datos"),
+    path("usuarios/crear/", usuario_crear_json, name="usuarios_crear"),
+    path("usuarios/<int:pk>/editar/", usuario_editar_json, name="usuarios_editar"),
+    path("usuarios/<int:pk>/estado/", usuario_estado_json, name="usuarios_estado"),
 ]
