@@ -2,12 +2,37 @@ import json
 import secrets
 
 from django.contrib.auth import get_user_model
-from django.test import RequestFactory, TestCase
+from django.template.loader import render_to_string
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import reverse
 
 from core.datatables import respuesta_datatable
 
 Usuario = get_user_model()
+
+
+class DataTableTemplateTests(SimpleTestCase):
+    def test_componente_tarjeta_y_cabecera_fija_opcional(self):
+        contexto = {
+            "tabla_id": "tabla-demo",
+            "encabezados": ("Fecha", "Importe"),
+            "titulo_tarjeta": "Libro mayor",
+            "etiqueta_derecha": "Activo",
+            "nota_pie": "Saldo al cierre del periodo.",
+        }
+        html = render_to_string("components/datatable.html", contexto)
+
+        self.assertIn("table-sticky", html)
+        self.assertNotIn("table-striped", html)
+        self.assertIn("Libro mayor", html)
+        self.assertIn("Activo", html)
+        self.assertIn("Saldo al cierre del periodo.", html)
+
+        html_sin_cabecera_fija = render_to_string(
+            "components/datatable.html",
+            {**contexto, "cabecera_fija": False},
+        )
+        self.assertNotIn("table-sticky", html_sin_cabecera_fija)
 
 
 class AutenticacionYDashboardTests(TestCase):
@@ -160,6 +185,103 @@ class DataTableHelperTests(TestCase):
         self.assertEqual(payload["recordsTotal"], 4)
         self.assertEqual(payload["recordsFiltered"], 1)
         self.assertEqual(payload["data"][0]["username"], "usr_carlos")
+
+    def test_respuesta_datatable_busqueda_por_columna(self):
+        peticion = self.factory.get(
+            "/",
+            {
+                "draw": "1",
+                "start": "1",
+                "length": "1",
+                "columns[1][search][value]": "a",
+                "order[0][column]": "0",
+                "order[0][dir]": "asc",
+            },
+        )
+        respuesta = respuesta_datatable(
+            peticion,
+            Usuario.objects.all(),
+            columnas=("username", "first_name"),
+            campos_busqueda=("username", "first_name"),
+        )
+        payload = json.loads(respuesta.content)
+
+        self.assertEqual(payload["recordsTotal"], 4)
+        self.assertEqual(payload["recordsFiltered"], 3)
+        self.assertEqual(len(payload["data"]), 1)
+        self.assertEqual(payload["data"][0]["username"], "usr_carlos")
+
+    def test_respuesta_datatable_filtros_get_mapeados(self):
+        peticion = self.factory.get(
+            "/",
+            {
+                "draw": "1",
+                "start": "1",
+                "length": "1",
+                "rol": Usuario.Rol.CONSULTA,
+                "order[0][column]": "0",
+                "order[0][dir]": "asc",
+            },
+        )
+        respuesta = respuesta_datatable(
+            peticion,
+            Usuario.objects.all(),
+            columnas=("username", "rol"),
+            filtros={"rol": "rol"},
+        )
+        payload = json.loads(respuesta.content)
+
+        self.assertEqual(payload["recordsTotal"], 4)
+        self.assertEqual(payload["recordsFiltered"], 2)
+        self.assertEqual(len(payload["data"]), 1)
+        self.assertEqual(payload["data"][0]["username"], "usr_carlos")
+
+    def test_respuesta_datatable_calcula_totales_filtrados_antes_de_paginar(self):
+        peticion = self.factory.get(
+            "/",
+            {
+                "draw": "1",
+                "start": "1",
+                "length": "1",
+                "search[value]": "a",
+                "order[0][column]": "0",
+                "order[0][dir]": "asc",
+            },
+        )
+        respuesta = respuesta_datatable(
+            peticion,
+            Usuario.objects.all(),
+            columnas=("id", "username", "first_name"),
+            campos_busqueda=("username", "first_name"),
+            totales={"usuarios": "id"},
+        )
+        payload = json.loads(respuesta.content)
+
+        self.assertEqual(payload["recordsTotal"], 4)
+        self.assertEqual(payload["recordsFiltered"], 3)
+        self.assertEqual(len(payload["data"]), 1)
+        self.assertEqual(payload["data"][0]["username"], "usr_carlos")
+        ids_filtrados = Usuario.objects.filter(
+            username__in=("usr_ana", "usr_carlos", "usr_daniel")
+        ).values_list("id", flat=True)
+        self.assertEqual(payload["totales"]["usuarios"], str(sum(ids_filtrados)))
+        self.assertNotEqual(payload["totales"]["usuarios"], str(payload["data"][0]["id"]))
+
+    def test_respuesta_datatable_totales_queryset_vacio_es_cero_decimal(self):
+        peticion = self.factory.get("/", {"search[value]": "sin-coincidencias"})
+        respuesta = respuesta_datatable(
+            peticion,
+            Usuario.objects.all(),
+            columnas=("username",),
+            campos_busqueda=("username",),
+            totales=("id",),
+        )
+        payload = json.loads(respuesta.content)
+
+        self.assertEqual(payload["recordsFiltered"], 0)
+        self.assertEqual(payload["data"], [])
+        self.assertEqual(payload["totales"], {"id": "0.00"})
+
 
 class UsuariosYRolesTests(TestCase):
     def setUp(self):

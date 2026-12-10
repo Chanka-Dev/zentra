@@ -1,0 +1,39 @@
+<div class="table-card">
+  {% if titulo_tarjeta or etiqueta_derecha %}
+    <div class="d-flex justify-content-between align-items-center gap-2 p-3 border-bottom">
+      {% if titulo_tarjeta %}
+        <h2 class="h6 mb-0">{{ titulo_tarjeta }}</h2>
+      {% endif %}
+      {% if etiqueta_derecha %}
+        <span class="badge rounded-pill bg-light text-secondary border">{{ etiqueta_derecha }}</span>
+      {% endif %}
+    </div>
+  {% endif %}
+  <table
+    id="{{ tabla_id }}"
+    class="{{ tabla_clases|default:'table table-hover align-middle w-100' }}{% if cabecera_fija|default_if_none:True %} table-sticky{% endif %}"
+  >
+    {% if encabezados %}
+      <thead>
+        <tr>
+          {% for encabezado in encabezados %}
+            <th scope="col">{{ encabezado }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+    {% endif %}
+    <tbody></tbody>
+    {% if pie %}
+      <tfoot>
+        <tr>
+          {% for celda in pie %}
+            <th scope="col">{{ celda }}</th>
+          {% endfor %}
+        </tr>
+      </tfoot>
+    {% endif %}
+  </table>
+  {% if nota_pie %}
+    <div class="p-3 border-top small text-secondary">{{ nota_pie }}</div>
+  {% endif %}
+</div>
