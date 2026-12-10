@@ -137,8 +137,10 @@
       if (!window.confirm("¿Seguro que deseas " + accion + " al usuario " + fila.username + "?")) {
         return;
       }
-      window.Contable.enviarJSON("/usuarios/" + fila.id + "/estado/", {}).done(function (resp) {
-        window.Contable.mensaje("success", resp.mensaje);
+      window.Contable.enviarJSON("/usuarios/" + fila.id + "/estado/", {}, "POST", {
+        boton: this,
+      }).done(function (resp) {
+        window.Contable.toast("success", resp.mensaje);
         tabla.ajax.reload(null, false);
       });
     });
@@ -182,21 +184,32 @@
       }
 
       const url = editando ? "/usuarios/" + $id.val() + "/editar/" : urlCrear;
-      $btnGuardar.prop("disabled", true);
+      const disparador = evento.originalEvent && evento.originalEvent.submitter;
 
-      window.Contable.enviarJSON(url, datos)
+      window.Contable.enviarJSON(url, datos, "POST", {
+        destinoAlerta: "#contable-alertas",
+        omitirAlertaValidacion: true,
+        boton: disparador || $btnGuardar[0],
+      })
         .done(function (resp) {
           modal.hide();
-          window.Contable.mensaje("success", resp.mensaje);
+          window.Contable.toast("success", resp.mensaje);
           tabla.ajax.reload(null, false);
         })
         .fail(function (xhr) {
-          if (xhr.responseJSON && xhr.responseJSON.errores) {
-            mostrarErroresServidor(xhr.responseJSON.errores);
+          if ([400, 422].includes(xhr.status)) {
+            const respuesta = xhr.responseJSON || {};
+            const errores = respuesta.errores || {};
+            if (Object.keys(errores).length > 0) {
+              mostrarErroresServidor(errores);
+            } else {
+              window.Contable.mensaje(
+                "danger",
+                respuesta.mensaje || "Revisa los datos ingresados.",
+                { destino: "#contable-alertas" }
+              );
+            }
           }
-        })
-        .always(function () {
-          $btnGuardar.prop("disabled", false);
         });
     });
   });

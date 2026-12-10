@@ -128,6 +128,20 @@ table.dataTable > tbody > tr:nth-child(odd) > * {
   --dt-row-stripe: 255, 255, 255;
 }
 
+div.dt-container div.dt-length select {
+  min-width: 4rem;
+  padding-right: 2rem;
+}
+
+.toast-container {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  width: 360px;
+  max-width: calc(100vw - 2rem);
+  z-index: 1090;
+}
+
 .table-hover > tbody > tr:hover > * {
   --bs-table-bg-state: #F3F6FF;
 }

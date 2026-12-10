@@ -3,6 +3,20 @@
   window.Contable = window.Contable || {};
 
   const TIPOS_ALERTA = new Set(["success", "danger", "warning", "info", "primary", "secondary"]);
+  const ICONOS_ALERTA = {
+    success: "bi-check-circle-fill",
+    danger: "bi-exclamation-triangle-fill",
+    warning: "bi-exclamation-triangle-fill",
+    info: "bi-info-circle-fill",
+    primary: "bi-info-circle-fill",
+    secondary: "bi-info-circle-fill",
+  };
+  const ICONOS_TOAST = {
+    success: "bi-check-circle-fill",
+    danger: "bi-exclamation-triangle-fill",
+    warning: "bi-exclamation-triangle-fill",
+    info: "bi-info-circle-fill",
+  };
   const FORMATO_MONEDA = new Intl.NumberFormat("es-BO", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -10,51 +24,200 @@
   let contadorTablas = 0;
 
   const csrf = function () {
-    return $('meta[name="csrf-token"]').attr("content") || "";
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    const tokenMeta = meta && meta.getAttribute("content");
+    if (tokenMeta) {
+      return tokenMeta;
+    }
+
+    const prefijo = "csrftoken=";
+    const cookie = document.cookie.split(";").map(function (parte) {
+      return parte.trim();
+    }).find(function (parte) {
+      return parte.indexOf(prefijo) === 0;
+    });
+    return cookie ? cookie.slice(prefijo.length) : "";
   };
+
+  function mismoOrigen(url) {
+    try {
+      return new URL(url || window.location.href, window.location.href).origin === window.location.origin;
+    } catch (error) {
+      return false;
+    }
+  }
 
   // Llamada AJAX con CSRF y manejo uniforme de errores. Devuelve la promesa de jQuery.
   Contable.ajax = function (opciones) {
-    const base = {
+    const solicitud = $.extend(true, {
       method: "GET",
       dataType: "json",
-      headers: { "X-CSRFToken": csrf() },
-    };
-    return $.ajax($.extend(true, base, opciones)).fail(Contable.errorAjax);
+      headers: {},
+    }, opciones || {});
+    const destinoAlerta = solicitud.destinoAlerta;
+    const alertaBloqueante = solicitud.alertaBloqueante;
+    const omitirAlertaValidacion = solicitud.omitirAlertaValidacion === true;
+    const boton = solicitud.boton;
+    const metodo = String(
+      (opciones && (opciones.method || opciones.type)) || solicitud.method || "GET"
+    ).toUpperCase();
+    solicitud.method = metodo;
+    delete solicitud.destinoAlerta;
+    delete solicitud.alertaBloqueante;
+    delete solicitud.omitirAlertaValidacion;
+    delete solicitud.boton;
+
+    const $boton = boton == null ? $() : $(boton);
+    const estadosBoton = $boton.map(function () {
+      return this.disabled;
+    }).get();
+    $boton.prop("disabled", true);
+
+    const headers = $.extend({}, solicitud.headers || {});
+    Object.keys(headers).forEach(function (nombre) {
+      if (nombre.toLowerCase() === "x-csrftoken") {
+        delete headers[nombre];
+      }
+    });
+    if (
+      ["POST", "PUT", "PATCH", "DELETE"].includes(metodo) &&
+      solicitud.crossDomain !== true &&
+      mismoOrigen(solicitud.url)
+    ) {
+      const token = csrf();
+      if (token) {
+        headers["X-CSRFToken"] = token;
+      }
+    }
+    solicitud.headers = headers;
+
+    return $.ajax(solicitud)
+      .fail(function (xhr) {
+        Contable.errorAjax(xhr, destinoAlerta, alertaBloqueante, omitirAlertaValidacion);
+      })
+      .always(function () {
+        $boton.each(function (indice) {
+          this.disabled = estadosBoton[indice];
+        });
+      });
   };
 
   // Envía un objeto serializado como JSON (POST por defecto).
-  Contable.enviarJSON = function (url, datos, metodo) {
-    return Contable.ajax({
+  Contable.enviarJSON = function (url, datos, metodo, opciones) {
+    return Contable.ajax($.extend(true, {}, opciones || {}, {
       url: url,
       method: metodo || "POST",
       contentType: "application/json",
       data: JSON.stringify(datos),
-    });
+    }));
   };
 
-  // Muestra alertas Bootstrap en #contable-alertas usando construcción segura del DOM.
-  Contable.mensaje = function (tipo, texto) {
+  // Muestra alertas Bootstrap en el destino indicado o en #contable-alertas.
+  Contable.alertaInline = function (tipo, texto, opciones) {
     const tipoSeguro = TIPOS_ALERTA.has(tipo) ? tipo : "info";
+    const configuracion = typeof opciones === "string" ? { destino: opciones } : (opciones || {});
+    const bloqueante = configuracion.bloqueante !== false;
     const $alerta = $("<div/>", {
-      class: "alert alert-" + tipoSeguro + " alert-dismissible fade show",
+      class: "alert alert-" + tipoSeguro + (bloqueante ? "" : " alert-dismissible fade show"),
       role: "alert",
-    }).text(texto);
+      "aria-atomic": "true",
+    });
+    const $icono = $("<i/>", {
+      class: "bi " + ICONOS_ALERTA[tipoSeguro],
+      "aria-hidden": "true",
+    });
+    const $texto = $("<span/>").text(texto);
 
+    if (configuracion.titulo) {
+      const $contenido = $("<div/>");
+      $contenido.append(
+        $("<div/>", { class: "alert-heading" }).text(configuracion.titulo),
+        $texto
+      );
+      $alerta.append($icono, $contenido);
+    } else {
+      $alerta.append($icono, $texto);
+    }
+
+    if (!bloqueante) {
+      $alerta.append($("<button/>", {
+        type: "button",
+        class: "btn-close",
+        "data-bs-dismiss": "alert",
+        "aria-label": "Cerrar",
+      }));
+    }
+
+    const $destino = $(configuracion.destino || "#contable-alertas");
+    if (!$destino.length) {
+      throw new Error("No se encontró el destino indicado para la alerta.");
+    }
+    $destino.append($alerta);
+    return $alerta[0];
+  };
+
+  Contable.mensaje = Contable.alertaInline;
+
+  Contable.toast = function (tipo, texto) {
+    const tipoSolicitado = tipo === "error" ? "danger" : tipo;
+    const tipoSeguro = Object.prototype.hasOwnProperty.call(ICONOS_TOAST, tipoSolicitado)
+      ? tipoSolicitado
+      : "info";
+    let contenedor = document.querySelector(".toast-container");
+    if (!contenedor) {
+      contenedor = document.createElement("div");
+      contenedor.className = "toast-container";
+      document.body.appendChild(contenedor);
+    }
+
+    const persistente = tipoSeguro === "danger";
+    const $toast = $("<div/>", {
+      class: "toast toast-" + tipoSeguro,
+      role: persistente ? "alert" : "status",
+      "aria-live": persistente ? "assertive" : "polite",
+      "aria-atomic": "true",
+    });
+    const $contenido = $("<div/>", { class: "d-flex align-items-center" });
+    const $icono = $("<i/>", {
+      class: "bi " + ICONOS_TOAST[tipoSeguro] + " toast-icon me-2 flex-shrink-0",
+      "aria-hidden": "true",
+    });
+    const $texto = $("<div/>", { class: "toast-body" }).text(texto);
     const $cerrar = $("<button/>", {
       type: "button",
-      class: "btn-close",
-      "data-bs-dismiss": "alert",
+      class: "btn-close ms-2 me-2 flex-shrink-0",
+      "data-bs-dismiss": "toast",
       "aria-label": "Cerrar",
     });
 
-    $alerta.append($cerrar);
-    $("#contable-alertas").append($alerta);
+    $contenido.append($icono, $texto, $cerrar);
+    $toast.append($contenido);
+    contenedor.appendChild($toast[0]);
+    $toast[0].addEventListener("hidden.bs.toast", function () {
+      $toast.remove();
+    }, { once: true });
+
+    const toast = new bootstrap.Toast($toast[0], {
+      autohide: !persistente,
+      delay: 5000,
+    });
+    toast.show();
+    return toast;
   };
 
-  Contable.errorAjax = function (xhr) {
+  Contable.errorAjax = function (xhr, destinoAlerta, alertaBloqueante, omitirAlertaValidacion) {
     const respuesta = xhr.responseJSON || {};
-    Contable.mensaje("danger", respuesta.mensaje || "Ocurrió un error. Intenta de nuevo.");
+    const mensaje = respuesta.mensaje || "Ocurrió un error. Intenta de nuevo.";
+    if ([400, 422].includes(xhr.status)) {
+      if (!omitirAlertaValidacion) {
+        Contable.alertaInline("danger", mensaje, {
+          destino: destinoAlerta,
+          bloqueante: alertaBloqueante !== false,
+        });
+      }
+      return;
+    }
+    Contable.toast("error", mensaje);
   };
 
   // Formato de moneda en español de Bolivia; conserva el valor numérico para ordenar.
