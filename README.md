@@ -175,6 +175,60 @@ contable/
 - **Nombres e idioma:** modelos y campos en español sin tildes (`Cuenta`, `Comprobante`, `fecha_operacion`); textos visibles en español con tildes; moneda en Bs con formato `1.234,56` (`Contable.moneda` en JS).
 - **Permisos:** toda vista privada protegida con `LoginRequiredMixin` o `@login_required`.
 
+### AJAX, CSRF, alertas y toasts
+
+- `Contable.ajax(opciones)` devuelve el `jqXHR` de jQuery. `Contable.enviarJSON(url, datos, metodo, opciones)` envía JSON, usa `POST` por defecto y acepta opciones adicionales como cuarto argumento.
+- El token CSRF se lee primero de `<meta name="csrf-token">` y, si no está disponible, de la cookie `csrftoken`. `X-CSRFToken` solo se agrega a solicitudes `POST`, `PUT`, `PATCH` o `DELETE` del mismo origen; nunca se envía en solicitudes `crossDomain`.
+- `boton` acepta un selector, un elemento jQuery o un elemento DOM. El helper deshabilita el botón al iniciar la petición y restaura su estado anterior al finalizar, tanto si tiene éxito como si falla.
+- `destinoAlerta` indica dónde mostrar los errores inline de AJAX; si se omite, se usa `#contable-alertas`. `alertaBloqueante` es `true` por defecto; al pasar `false`, la alerta inline puede cerrarse.
+- Regla de visualización: los errores `400`/`422` se muestran como alerta inline; los errores generales y los errores de servidor o red aparecen en un toast de error persistente hasta el cierre manual. Los toasts de éxito, información y advertencia se cierran a los 5 segundos.
+- `omitirAlertaValidacion: true` evita el aviso genérico inline de errores `400`/`422` para que la llamada muestre sus propios errores por campo.
+- `Contable.alertaInline(tipo, texto, { destino, bloqueante, titulo })` crea una alerta inline; `titulo` es opcional. `Contable.mensaje` es un alias compatible. El destino predeterminado es `#contable-alertas`; las alertas son bloqueantes y no descartables, salvo que se indique `bloqueante: false`.
+- `Contable.toast(tipo, texto)` crea un toast con texto e ícono local de Bootstrap Icons. Los tipos `success`, `info` y `warning` se cierran a los 5000 ms; `error` (o `danger`) permanece hasta que se cierre manualmente.
+
+Ejemplo compatible con los endpoints de creación y edición de usuarios (`POST /usuarios/crear/` y `POST /usuarios/<id>/editar/`):
+
+```javascript
+const url = usuarioId
+  ? "/usuarios/" + usuarioId + "/editar/"
+  : document.querySelector("#tabla-usuarios").dataset.urlCrear;
+
+window.Contable.enviarJSON(url, datos, "POST", {
+  destinoAlerta: "#contable-alertas",
+  omitirAlertaValidacion: true,
+  boton: "#btn-guardar-usuario",
+})
+  .done(function (respuesta) {
+    window.Contable.toast("success", respuesta.mensaje);
+  })
+  .fail(function (xhr) {
+    if (![400, 422].includes(xhr.status)) {
+      return;
+    }
+
+    const respuesta = xhr.responseJSON || {};
+    const errores = respuesta.errores || {};
+    if (Object.keys(errores).length === 0) {
+      window.Contable.mensaje(
+        "danger",
+        respuesta.mensaje || "Revisa los datos ingresados.",
+        { destino: "#contable-alertas" }
+      );
+      return;
+    }
+
+    Object.keys(errores).forEach(function (campo) {
+      const $formulario = $("#form-usuario");
+      $formulario.find("[name]").filter(function () {
+        return this.name === campo;
+      }).addClass("is-invalid");
+      $formulario.find("[data-error-for]").filter(function () {
+        return this.getAttribute("data-error-for") === campo;
+      }).text(errores[campo].join(" "));
+    });
+  });
+```
+
 ---
 
 ## 8. Puntos por confirmar con el docente (`P-06`)
