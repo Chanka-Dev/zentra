@@ -32,6 +32,55 @@ class AutenticacionYDashboardTests(TestCase):
         respuesta = self.client.get(reverse("dashboard"))
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "Contable")
+        self.assertContains(respuesta, "Punto de venta")
+        self.assertNotContains(respuesta, "Usuarios y permisos")
+
+    def test_menu_filtra_modulos_para_rol_consulta(self):
+        consulta = Usuario.objects.create_user(username="consulta_prueba", rol=Usuario.Rol.CONSULTA)
+        self.client.force_login(consulta)
+
+        respuesta = self.client.get(reverse("dashboard"))
+
+        self.assertContains(respuesta, "Dashboard")
+        self.assertContains(respuesta, "Contabilidad")
+        self.assertContains(respuesta, "Reportes")
+        self.assertContains(respuesta, "Balance general")
+        self.assertNotContains(respuesta, "Punto de venta")
+        self.assertNotContains(respuesta, "Usuarios y permisos")
+
+    def test_menu_completo_para_superusuario(self):
+        usuarios = (
+            Usuario.objects.create_user(
+                username="administrador_prueba",
+                password=secrets.token_urlsafe(16),
+                rol=Usuario.Rol.ADMIN,
+            ),
+            Usuario.objects.create_user(
+                username="superusuario_prueba",
+                password=secrets.token_urlsafe(16),
+                rol=Usuario.Rol.CONSULTA,
+                is_superuser=True,
+            ),
+        )
+
+        for usuario in usuarios:
+            with self.subTest(usuario=usuario.username):
+                self.client.force_login(usuario)
+                respuesta = self.client.get(reverse("dashboard"))
+
+                for modulo in (
+                    "Empresa y sucursales",
+                    "Punto de venta",
+                    "Inventarios",
+                    "Compras y proveedores",
+                    "Ventas y clientes",
+                    "Cuentas por cobrar/pagar",
+                    "Usuarios y permisos",
+                    "Respaldo y seguridad",
+                    "Configuración",
+                ):
+                    with self.subTest(modulo=modulo):
+                        self.assertContains(respuesta, modulo)
 
     def test_logout_post(self):
         self.client.force_login(self.usuario)

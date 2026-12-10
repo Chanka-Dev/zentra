@@ -52,7 +52,7 @@
     Contable.mensaje("danger", respuesta.mensaje || "Ocurrió un error. Intenta de nuevo.");
   };
 
-  // Formato de moneda en español de Bolivia (1.234,56).
+  // Formato de moneda en español de Bolivia 
   Contable.moneda = function (valor) {
     return new Intl.NumberFormat("es-BO", {
       minimumFractionDigits: 2,
@@ -71,7 +71,7 @@
           processing: true,
           ajax: { url: url, type: "GET" },
           columns: columnas,
-          language: { url: "/static/vendor/datatables/es-ES.json" },
+          language: { url: document.body.dataset.dtLang },
           pageLength: 10,
         },
         extra || {}
