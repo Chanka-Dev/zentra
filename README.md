@@ -1,97 +1,185 @@
-# Zentra — Sistema Web de Gestión Contable
+# Contable — Sistema Web de Gestión Contable
 
-Proyecto integrador para la materia **Diseño Web II** (Ingeniería de Sistemas — UPDS).  
-**Docente:** Ing. Cristhian Fabian Saiquita Banda  
-**Periodo:** 3 al 22 de diciembre de 2026 (23 de diciembre como colchón)
+Proyecto integrador de la materia **Diseño Web II** (Ingeniería de Sistemas — UPDS), desarrollado por el equipo **Zentra**.  
+**Docente:** Ing. Cristhian Fabian Saiquita Banda · **Periodo:** 3 al 22 de diciembre de 2026 (23 de diciembre colchón).
 
-Sistema web de gestión contable basado en las funcionalidades de MONICA 8.5, estructurado en 6 módulos:
-1. **Inicio y administración (`core`)**: login/logout, dashboard, información de la empresa, usuarios básicos y menú.
-2. **Plan de cuentas (`cuentas`)**: código, nombre, descripción, tipo (Activo, Pasivo, Patrimonio, Ingresos, Gastos), búsqueda, edición y desactivación.
-3. **Comprobantes contables (`comprobantes`)**: número, fecha, concepto, cuentas, importes Debe y Haber, edición, confirmación (validando `Debe == Haber`) y anulación controlada.
-4. **Libros contables (`libros`)**: libro diario (filtro por periodo) y libro mayor (movimientos y saldo por cuenta, filtros por fecha y cuenta).
-5. **Cuentas por cobrar y pagar (`cartera`)**: clientes, proveedores, cuentas por cobrar/pagar, emisión y vencimiento, importes pendientes, registro de cobros/pagos y estados de pago.
-6. **Reportes (`reportes`)**: balance general, estado de resultados, resumen de ingresos y gastos, reporte de comprobantes y movimientos por cuenta (siempre calculados desde operaciones registradas).
+## 1. Qué es el proyecto
 
----
+**Contable** es un sistema web de gestión contable basado en las funcionalidades de MONICA 8.5, organizado en 6 módulos:
 
-## Stack Acordado
-
-- **Backend:** Python 3.12 / 3.13, Django 5.2 LTS (plantillas Django, ORM, autenticación).
-- **Base de datos:** PostgreSQL *(por confirmar con el docente — ver P-06)*.
-- **Frontend:** HTML5, CSS3, Bootstrap 5.3, JavaScript (DOM), jQuery 3.7, DataTables (versión única para todo el equipo), Chart.js 4.
-- **Comunicación:** AJAX con jQuery y respuestas JSON (`JsonResponse`).
+1. **Inicio y administración (`core`)**: login/logout, dashboard, información de la empresa, usuarios y roles básicos (`admin`, `contador`, `consulta`).
+2. **Plan de cuentas (`cuentas`)**: código, nombre, descripción, tipo (`Activo`, `Pasivo`, `Patrimonio`, `Ingresos`, `Gastos`), búsqueda AJAX, edición y desactivación.
+3. **Comprobantes contables (`comprobantes`)**: número, fecha, concepto, cuentas, importes Debe y Haber, confirmación con cuadre `Debe == Haber` en servidor y anulación controlada.
+4. **Libros contables (`libros`)**: libro diario (filtro por periodo) y libro mayor (movimientos y saldo acumulado por cuenta).
+5. **Cuentas por cobrar y pagar (`cartera`)**: clientes, proveedores, cuentas por cobrar/pagar, vencimientos, registro de cobros/pagos y estados.
+6. **Reportes (`reportes`)**: balance general, estado de resultados, resumen de ingresos y gastos, reporte de comprobantes y movimientos por cuenta calculados desde las operaciones registradas.
 
 ---
 
-## Integrantes y Roles
+## 2. Stack y versiones fijas
 
-| Integrante | Rol / Cargo | Foco principal |
-|---|---|---|
-| **Pedro** | Líder de proyecto y Scrum Master | Repositorio, coordinación, integración, revisión de PR, soporte, login y comprobantes |
-| **Cecilia** | Diseño gráfico y estilos | Logotipo, guía de estilos, CSS base, estética general del sistema |
-| **Fabricio** | Backend y representante de entrevista | Entrevista al cliente, diagrama BD, plan de cuentas, libros y reportes |
-| **Andy** | Frontend | Plantilla base (`base.html`), DataTables reutilizable, helper AJAX/jQuery/Chart.js |
-| **Jhoel** | Documentación | Requerimientos, actas de sprint, manual de usuario, presentación y caso contable de prueba |
-| **Cristian** | Prototipado UX/UI y control de calidad | Mockups navegables, clientes/proveedores y cartera, pruebas funcionales |
+Todas las dependencias de frontend residen localmente en `static/vendor/` (sin depender de internet en demostración). Ver el detalle completo en [`docs/VERSIONES.md`](docs/VERSIONES.md).
 
----
-
-## Instalación Local
-
-> Cuando se integre el proyecto Django base (`P-08`), seguir estos pasos:
-
-1. **Clonar el repositorio:**
-   ```bash
-   git clone https://github.com/Chanka-Dev/zentra.git
-   cd zentra
-   ```
-2. **Crear y activar entorno virtual:**
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate  # En Windows: venv\Scripts\activate
-   ```
-3. **Instalar dependencias:**
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. **Configurar variables de entorno:**
-   ```bash
-   cp .env.example .env
-   # Editar .env con credenciales de base de datos y SECRET_KEY local
-   ```
-5. **Ejecutar migraciones y servidor local:**
-   ```bash
-   python manage.py migrate
-   python manage.py runserver
-   ```
+- **Lenguaje:** Python 3.12 (compatible con 3.10–3.13; CI corre `3.12`)
+- **Framework:** Django `5.2.20` (plantillas Django, ORM, autenticación)
+- **Base de datos:** PostgreSQL `18` *(por confirmar con el docente en P-06 vs. MySQL; sin usar campos exclusivos de PostgreSQL)*
+- **Driver y entorno:** `psycopg[binary]==3.3.9`, `django-environ==0.14.0`
+- **Calidad y pruebas:** `ruff==0.17.6`, `coverage==7.16.2`
+- **Frontend local:** Bootstrap `5.3.8`, Bootstrap Icons `1.11.4`, jQuery `3.7.1`, DataTables `2.3.8` (con estilo Bootstrap 5 y `es-ES.json`), Chart.js `4.6.2`
 
 ---
 
-## Reglas del Equipo y Flujo Git
+## 3. Requisitos previos
 
-1. **Nadie hace push directo a `main`.** Trabajar siempre desde una rama por issue:
-   - `feature/<nro>-descripcion` (ej. `feature/12-plan-cuentas`)
-   - `fix/<nro>-descripcion` (ej. `fix/18-total-debe`)
-   - `docs/<nro>-descripcion` (ej. `docs/20-manual`)
-2. **Todo cambio entra por Pull Request** enlazado al issue (`Closes #<nro>`), con **1 aprobación** de Pedro y conversaciones resueltas. Solo merge **Squash**.
-3. Antes de pedir revisión: actualizar la rama con `main` (`git pull origin main`), resolver conflictos y probar localmente.
-4. Prefijos de commit obligatorios: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`.
-5. **Nunca subir** `.env`, contraseñas, `venv/` ni `__pycache__/`.
-6. Subir todas las migraciones al repo; **no editar migraciones ya integradas en `main`**; avisar al equipo antes de modificar modelos compartidos.
-7. Reglas contables obligatorias:
-   - Importes siempre con `DecimalField`.
-   - Guardado de comprobantes dentro de `transaction.atomic()`.
-   - Validación `Debe == Haber` en el servidor (en JS solo como ayuda visual).
-   - Los comprobantes **se anulan, nunca se borran**.
-8. El HTML base se renderiza desde Django; JS/jQuery solo para interacción DOM, AJAX y tablas usando el componente común de DataTables.
-9. Todo trabajo debe tener un issue asignado y criterio de terminado. Si un bloqueo supera medio día, avisar en el issue.
-10. Revisión diaria de PR cada noche.
+- **Git** instalado.
+- **Python 3.12** (o 3.10–3.13) con módulo `venv`.
+- **Docker + Docker Compose** (recomendado) **o** **PostgreSQL 18** instalado localmente.
 
 ---
 
-## Puntos por Confirmar con el Docente (P-06)
+## 4. Instalación paso a paso
 
-- [ ] Confirmar motor de base de datos: PostgreSQL vs. MySQL.
+### 4.1 Clonar y crear entorno virtual
+
+**Linux / macOS:**
+
+```bash
+git clone https://github.com/Chanka-Dev/zentra.git
+cd zentra
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements-dev.txt
+```
+
+**Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/Chanka-Dev/zentra.git
+cd zentra
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements-dev.txt
+```
+
+### 4.2 Configurar `.env`
+
+Copiar la plantilla de entorno (nunca subir `.env` al repositorio):
+
+```bash
+cp .env.example .env      # En Windows: copy .env.example .env
+```
+
+Generar una clave local segura para `DJANGO_SECRET_KEY` (opcional en desarrollo, obligatorio cambiarla) y verificar `DB_*`.
+
+### 4.3 Base de datos (Docker o PostgreSQL local)
+
+**Opción A — Docker Compose (recomendado):**
+
+```bash
+docker compose up -d
+```
+
+> Si ya tienes otro PostgreSQL escuchando en el puerto `5432`, define `DB_PORT=5434` (u otro puerto libre) tanto al levantar Docker (`DB_PORT=5434 docker compose up -d`) como en tu archivo `.env`.
+
+**Opción B — PostgreSQL 18 instalado en local (sin Docker):**
+
+Ejecutar como superusuario `postgres` en `psql`:
+
+```sql
+CREATE USER contable WITH PASSWORD 'contable' CREATEDB;
+CREATE DATABASE contable OWNER contable;
+```
+
+> El permiso `CREATEDB` es indispensable para que Django pueda crear y destruir la base de pruebas durante `python manage.py test`.
+
+### 4.4 Migraciones, superusuario y servidor
+
+```bash
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver 127.0.0.1:8000
+```
+
+Abrir `http://127.0.0.1:8000/` en el navegador, iniciar sesión con el superusuario creado y comprobar el dashboard de **Contable**.
+
+### 4.5 Pruebas y revisión de estilo
+
+```bash
+ruff check .
+python manage.py makemigrations --check --dry-run
+python manage.py test
+```
+
+---
+
+## 5. Estructura del proyecto
+
+```text
+contable/
+├── manage.py
+├── config/                  # settings, urls, wsgi, asgi
+├── core/                    # M1: Usuario personalizado, login, dashboard, datatables.py, middleware
+├── cuentas/                 # M2: Plan de cuentas
+├── comprobantes/            # M3: Comprobantes contables
+├── libros/                  # M4: Libro diario y libro mayor
+├── cartera/                 # M5: Clientes, proveedores, cobros y pagos
+├── reportes/                # M6: Reportes y gráficos
+├── templates/               # base.html, core/, y subcarpetas por módulo
+├── static/
+│   ├── css/contable.css
+│   ├── js/contable.js       # Helper global window.Contable (AJAX/CSRF, moneda, DataTables)
+│   ├── js/modulos/          # Un archivo JS por módulo (cuentas.js, comprobantes.js, ...)
+│   └── vendor/              # Librerías locales (versionadas en Git)
+├── docs/                    # requerimientos/, diagramas/, manual/, actas/, VERSIONES.md
+├── .github/                 # workflows/ci.yml, pull_request_template.md, ISSUE_TEMPLATE/, CODEOWNERS
+├── docker-compose.yml
+├── requirements.txt
+├── requirements-dev.txt
+├── pyproject.toml           # Configuración de ruff
+├── .editorconfig
+└── .env.example
+```
+
+**Reglas de aislamiento para evitar conflictos en Git:**
+- Cada módulo trabaja únicamente dentro de su propia app, en `templates/<app>/` y en `static/js/modulos/<app>.js`.
+- Las rutas de cada app (`<app>/urls.py` con `app_name`) ya están incluidas en `config/urls.py` (`/cuentas/`, `/comprobantes/`, `/libros/`, `/cartera/`, `/reportes/`).
+- Los archivos compartidos (`templates/base.html`, `static/js/contable.js`, `static/css/contable.css`, `core/`) solo se modifican previo aviso y en PR pequeños.
+
+---
+
+## 6. Flujo de trabajo y reglas del equipo
+
+1. **Prohibido hacer push directo a `main`.** Trabajar siempre en una rama por issue: `feature/<nro>-descripcion`, `fix/<nro>-descripcion`, `docs/<nro>-descripcion`.
+2. **Todo cambio entra por Pull Request** enlazado al issue (`Closes #<nro>`), con CI (`tests`) en verde, 1 aprobación y conversaciones resueltas. Solo merge **Squash**.
+3. Antes de pedir revisión: actualizar la rama con `main` (`git pull origin main`), resolver conflictos y ejecutar `ruff check .` y `python manage.py test`.
+4. Prefijos de commit: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`.
+5. Nunca subir `.env`, contraseñas, `.venv/` ni `__pycache__/`.
+6. Subir todas las migraciones al repo; **no editar migraciones ya integradas en `main`**; avisar antes de cambiar modelos compartidos.
+7. Todo trabajo tiene un issue asignado y criterio de terminado. Si algo bloquea más de medio día, avisar en el issue.
+8. Revisión diaria de PR cada noche.
+
+---
+
+## 7. Convenciones técnicas obligatorias
+
+- **Dinero:** siempre `DecimalField(max_digits=14, decimal_places=2)`. Nunca `float`. En JavaScript la suma de Debe y Haber se calcula en centavos (`Math.round(valor * 100)`) solo como ayuda visual; la validación definitiva ocurre en el servidor.
+- **Atomicidad:** guardar cada comprobante junto con sus líneas dentro de `transaction.atomic()`.
+- **Anular, no borrar:** los comprobantes se anulan y las cuentas se desactivan; no se eliminan registros contables.
+- **JSON de respuesta (endpoints no DataTables):**
+  - Éxito: `{"ok": true, "data": ..., "mensaje": ""}` (HTTP `200` o `201`).
+  - Error: `{"ok": false, "errores": {"campo": ["texto"]}, "mensaje": "texto"}` (HTTP `400` o `422`).
+- **Tablas:** DataTables en modo servidor usando `Contable.tabla(...)` en JS y `respuesta_datatable(...)` en Python.
+- **JS por módulo:** un único archivo `static/js/modulos/<app>.js` cargado en el bloque `extra_js`; sin `<script>` en línea dentro de las plantillas (CSP estricto).
+- **Nombres e idioma:** modelos y campos en español sin tildes (`Cuenta`, `Comprobante`, `fecha_operacion`); textos visibles en español con tildes; moneda en Bs con formato `1.234,56` (`Contable.moneda` en JS).
+- **Permisos:** toda vista privada protegida con `LoginRequiredMixin` o `@login_required`.
+
+---
+
+## 8. Puntos por confirmar con el docente (`P-06`)
+
+- [ ] Confirmar motor de base de datos: PostgreSQL 18 vs. MySQL.
 - [ ] Confirmar obligatoriedad de jQuery.
 - [ ] Confirmar formato de entrega de los 8 entregables.
 - [ ] Confirmar fecha y modalidad exacta de la defensa individual.

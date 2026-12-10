@@ -1,0 +1,76 @@
+name: Auto Draft PR
+
+on:
+  push:
+    branches:
+      - 'feature/**'
+      - 'fix/**'
+      - 'docs/**'
+      - 'chore/**'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  auto-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Crear Draft PR si no existe
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const branch = context.ref.replace('refs/heads/', '');
+            const defaultBranch = 'main';
+
+            const { data: existentes } = await github.rest.pulls.list({
+              owner,
+              repo,
+              head: `${owner}:${branch}`,
+              state: 'open',
+            });
+
+            if (existentes.length > 0) {
+              core.info(`Ya existe PR #${existentes[0].number} para ${branch}.`);
+              return;
+            }
+
+            const fs = require('fs');
+            let cuerpo = '';
+            try {
+              cuerpo = fs.readFileSync('.github/pull_request_template.md', 'utf8');
+            } catch {
+              cuerpo = 'Pull Request generado automáticamente al subir la rama.';
+            }
+
+            const mensajeCommit = context.payload.head_commit?.message?.split('\n')[0]?.trim();
+            const titulo = mensajeCommit || branch;
+
+            const { data: pr } = await github.rest.pulls.create({
+              owner,
+              repo,
+              title: titulo,
+              head: branch,
+              base: defaultBranch,
+              body: `> PR en borrador abierto automáticamente tras el push a \`${branch}\`.\n\n${cuerpo}`,
+              draft: true,
+            });
+
+            core.info(`PR #${pr.number} creado para ${branch}.`);
+
+            try {
+              if (context.actor !== owner) {
+                await github.rest.pulls.requestReviewers({
+                  owner,
+                  repo,
+                  pull_number: pr.number,
+                  reviewers: [owner],
+                });
+              }
+            } catch (err) {
+              core.warning(`No se pudo asignar reviewer automático: ${err.message}`);
+            }

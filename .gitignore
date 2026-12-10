@@ -1,6 +1,6 @@
 # Entornos virtuales y dependencias
-venv/
 .venv/
+venv/
 env/
 ENV/
 
@@ -21,7 +21,7 @@ build/
 .env.*
 !.env.example
 
-# Django & Bases de datos locales
+# Django y bases de datos locales
 *.log
 local_settings.py
 db.sqlite3
@@ -29,15 +29,22 @@ db.sqlite3-journal
 staticfiles/
 media/
 
+# Volcados SQL fuera de docs/
+*.sql
+!docs/**/*.sql
+
 # Testing y cobertura
 .coverage
 htmlcov/
 .pytest_cache/
 .tox/
 
+# Node (solo dependencias si alguien las instala; static/vendor/ sí se versiona)
+node_modules/
+
 # IDEs y editores
-.vscode/
 .idea/
+.vscode/
 *.swp
 *.swo
 *~
