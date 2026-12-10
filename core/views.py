@@ -1,8 +1,181 @@
+import json
+
+from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import transaction
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import TemplateView
+
+from .datatables import respuesta_datatable
+from .forms import UsuarioCrearForm, UsuarioEditarForm
+from .mixins import RolRequeridoMixin, rol_requerido
+
+Usuario = get_user_model()
+
+
+def _parsear_json(request):
+    try:
+        datos = json.loads(request.body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return datos if isinstance(datos, dict) else None
+
+
+def _serializar_usuario(usuario, actual_id=None):
+    nombre = f"{usuario.first_name} {usuario.last_name}".strip() or usuario.username
+    return {
+        "id": usuario.id,
+        "username": usuario.username,
+        "first_name": usuario.first_name,
+        "last_name": usuario.last_name,
+        "nombre_completo": nombre,
+        "email": usuario.email,
+        "rol": usuario.rol,
+        "rol_display": usuario.get_rol_display(),
+        "is_active": usuario.is_active,
+        "es_usuario_actual": usuario.id == actual_id,
+    }
+
+
+def _errores_formulario(form):
+    return {campo: [str(msg) for msg in msgs] for campo, msgs in form.errors.items()}
 
 
 class DashboardView(LoginRequiredMixin, TemplateView):
     """Vista principal del panel inicial del sistema Contable."""
 
     template_name = "core/dashboard.html"
+
+
+class UsuariosListaView(RolRequeridoMixin, TemplateView):
+    """Administración básica de usuarios y roles del sistema."""
+
+    roles_permitidos = (Usuario.Rol.ADMIN,)
+    template_name = "core/usuarios.html"
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["roles"] = Usuario.Rol.choices
+        return contexto
+
+
+@require_GET
+@rol_requerido(Usuario.Rol.ADMIN)
+def usuarios_datatable_json(request):
+    queryset = Usuario.objects.all().order_by("username")
+    actual_id = request.user.id
+    return respuesta_datatable(
+        request,
+        queryset,
+        columnas=("username", "first_name", "email", "rol", "is_active"),
+        campos_busqueda=("username", "first_name", "last_name", "email"),
+        transformar=lambda u: _serializar_usuario(u, actual_id=actual_id),
+    )
+
+
+@require_POST
+@rol_requerido(Usuario.Rol.ADMIN)
+def usuario_crear_json(request):
+    datos = _parsear_json(request)
+    if datos is None:
+        return JsonResponse(
+            {"ok": False, "errores": {}, "mensaje": "Cuerpo JSON inválido."},
+            status=400,
+        )
+
+    form = UsuarioCrearForm(datos)
+    if not form.is_valid():
+        return JsonResponse(
+            {
+                "ok": False,
+                "errores": _errores_formulario(form),
+                "mensaje": "Revisa los datos ingresados.",
+            },
+            status=400,
+        )
+
+    with transaction.atomic():
+        usuario = form.save()
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "data": _serializar_usuario(usuario, actual_id=request.user.id),
+            "mensaje": "Usuario creado correctamente.",
+        },
+        status=201,
+    )
+
+
+@require_POST
+@rol_requerido(Usuario.Rol.ADMIN)
+def usuario_editar_json(request, pk):
+    usuario = get_object_or_404(Usuario, pk=pk)
+    datos = _parsear_json(request)
+    if datos is None:
+        return JsonResponse(
+            {"ok": False, "errores": {}, "mensaje": "Cuerpo JSON inválido."},
+            status=400,
+        )
+
+    form = UsuarioEditarForm(datos, instance=usuario)
+    if not form.is_valid():
+        return JsonResponse(
+            {
+                "ok": False,
+                "errores": _errores_formulario(form),
+                "mensaje": "Revisa los datos ingresados.",
+            },
+            status=400,
+        )
+
+    if usuario.id == request.user.id and form.cleaned_data["rol"] != Usuario.Rol.ADMIN:
+        return JsonResponse(
+            {
+                "ok": False,
+                "errores": {"rol": ["No puedes quitarte el rol de administrador."]},
+                "mensaje": "No puedes cambiar tu propio rol de administrador.",
+            },
+            status=400,
+        )
+
+    with transaction.atomic():
+        usuario_actualizado = form.save()
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "data": _serializar_usuario(usuario_actualizado, actual_id=request.user.id),
+            "mensaje": "Usuario actualizado correctamente.",
+        }
+    )
+
+
+@require_POST
+@rol_requerido(Usuario.Rol.ADMIN)
+def usuario_estado_json(request, pk):
+    usuario = get_object_or_404(Usuario, pk=pk)
+    if usuario.id == request.user.id:
+        return JsonResponse(
+            {
+                "ok": False,
+                "errores": {},
+                "mensaje": "No puedes desactivar tu propio usuario.",
+            },
+            status=400,
+        )
+
+    with transaction.atomic():
+        usuario.is_active = not usuario.is_active
+        usuario.save(update_fields=["is_active"])
+
+    estado_texto = "activado" if usuario.is_active else "desactivado"
+    return JsonResponse(
+        {
+            "ok": True,
+            "data": _serializar_usuario(usuario, actual_id=request.user.id),
+            "mensaje": f"Usuario {estado_texto} correctamente.",
+        }
+    )

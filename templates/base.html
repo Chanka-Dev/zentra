@@ -112,9 +112,13 @@
           {% endif %}
 
           {% if user.is_superuser or user.rol == "admin" %}
-            <span class="nav-link app-nav-disabled" aria-disabled="true">
+            <a
+              class="nav-link text-white{% if request.resolver_match.url_name == 'usuarios_lista' %} active{% endif %}"
+              href="{% url 'usuarios_lista' %}"
+              {% if request.resolver_match.url_name == 'usuarios_lista' %}aria-current="page"{% endif %}
+            >
               <i class="bi bi-people me-2" aria-hidden="true"></i>Usuarios y permisos
-            </span>
+            </a>
             <span class="nav-link app-nav-disabled" aria-disabled="true">
               <i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Respaldo y seguridad
             </span>
