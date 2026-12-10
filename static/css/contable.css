@@ -42,14 +42,14 @@
 }
 
 body {
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: var(--z-font-ui, "Inter", system-ui, -apple-system, "Segoe UI", sans-serif);
   color: var(--ink);
 }
 
 .font-mono,
 .monto-tabla,
 .monto-kpi {
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: var(--z-font-mono, "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace);
   font-variant-numeric: tabular-nums;
 }
 
@@ -137,9 +137,37 @@ table.table.dataTable.table-hover > tbody > tr:hover > * {
   box-shadow: inset 0 0 0 9999px #F3F6FF;
 }
 
-.table tfoot tr > *,
-.table .fila-total > * {
-  border-top: 2px solid #0B0F14;
+.table > tbody > tr.table-total > *,
+.table .fila-total > *,
+.table > tfoot > tr > * {
+  background-color: var(--gray-50);
+  border-top: 2px solid var(--ink);
+  border-bottom: 0;
+  font-family: var(--z-font-mono, "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.table > tbody > tr.table-total > :first-child,
+.table .fila-total > :first-child,
+.table > tfoot > tr > :first-child {
+  font-family: var(--z-font-ui, "Inter", system-ui, -apple-system, "Segoe UI", sans-serif);
+}
+
+.table-footer,
+.dt-container .dt-layout-row:last-child {
+  align-items: center;
+  min-height: 56px;
+}
+
+.table-footer {
+  border-top: 1px solid var(--gray-200);
+  color: var(--gray-600);
+  display: flex;
+  font-size: 0.8125rem;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 0 1rem;
 }
 
 .badge-estado {
