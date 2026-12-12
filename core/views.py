@@ -1,5 +1,3 @@
-import json
-
 from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
@@ -8,19 +6,12 @@ from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import TemplateView
 
+from .api import errores_formulario, parsear_json
 from .datatables import respuesta_datatable
 from .forms import UsuarioCrearForm, UsuarioEditarForm
 from .mixins import RolRequeridoMixin, rol_requerido
 
 Usuario = get_user_model()
-
-
-def _parsear_json(request):
-    try:
-        datos = json.loads(request.body.decode("utf-8") or "{}")
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        return None
-    return datos if isinstance(datos, dict) else None
 
 
 def _serializar_usuario(usuario, actual_id=None):
@@ -37,10 +28,6 @@ def _serializar_usuario(usuario, actual_id=None):
         "is_active": usuario.is_active,
         "es_usuario_actual": usuario.id == actual_id,
     }
-
-
-def _errores_formulario(form):
-    return {campo: [str(msg) for msg in msgs] for campo, msgs in form.errors.items()}
 
 
 class DashboardView(LoginRequiredMixin, TemplateView):
@@ -78,7 +65,7 @@ def usuarios_datatable_json(request):
 @require_POST
 @rol_requerido(Usuario.Rol.ADMIN)
 def usuario_crear_json(request):
-    datos = _parsear_json(request)
+    datos = parsear_json(request)
     if datos is None:
         return JsonResponse(
             {"ok": False, "errores": {}, "mensaje": "Cuerpo JSON inválido."},
@@ -90,7 +77,7 @@ def usuario_crear_json(request):
         return JsonResponse(
             {
                 "ok": False,
-                "errores": _errores_formulario(form),
+                "errores": errores_formulario(form),
                 "mensaje": "Revisa los datos ingresados.",
             },
             status=400,
@@ -113,7 +100,7 @@ def usuario_crear_json(request):
 @rol_requerido(Usuario.Rol.ADMIN)
 def usuario_editar_json(request, pk):
     usuario = get_object_or_404(Usuario, pk=pk)
-    datos = _parsear_json(request)
+    datos = parsear_json(request)
     if datos is None:
         return JsonResponse(
             {"ok": False, "errores": {}, "mensaje": "Cuerpo JSON inválido."},
@@ -125,7 +112,7 @@ def usuario_editar_json(request, pk):
         return JsonResponse(
             {
                 "ok": False,
-                "errores": _errores_formulario(form),
+                "errores": errores_formulario(form),
                 "mensaje": "Revisa los datos ingresados.",
             },
             status=400,

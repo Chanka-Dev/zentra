@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "core",
     "cuentas",
+    "inventario",
     "comprobantes",
     "libros",
     "cartera",
