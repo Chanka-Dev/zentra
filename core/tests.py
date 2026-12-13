@@ -7,6 +7,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import reverse
 
 from core.datatables import respuesta_datatable
+from cuentas.models import PlanCuenta, TipoCuentaChoices
 
 Usuario = get_user_model()
 
@@ -45,10 +46,85 @@ class AutenticacionYDashboardTests(TestCase):
             rol=Usuario.Rol.CONTADOR,
         )
 
+    def crear_cuenta(
+        self,
+        codigo,
+        tipo_cuenta,
+        *,
+        activa=True,
+        acepta_movimientos=True,
+    ):
+        naturaleza = (
+            "acreedora"
+            if tipo_cuenta
+            in (
+                TipoCuentaChoices.PASIVO,
+                TipoCuentaChoices.PATRIMONIO,
+                TipoCuentaChoices.INGRESO,
+            )
+            else "deudora"
+        )
+        return PlanCuenta.objects.create(
+            codigo=codigo,
+            nombre=f"Cuenta {codigo}",
+            tipo_cuenta=tipo_cuenta,
+            subtipo="detalle",
+            nivel=4,
+            acepta_movimientos=acepta_movimientos,
+            activa=activa,
+            naturaleza=naturaleza,
+        )
+
     def test_dashboard_requiere_sesion(self):
         respuesta = self.client.get(reverse("dashboard"))
         self.assertEqual(respuesta.status_code, 302)
         self.assertRedirects(respuesta, f"{reverse('login')}?next={reverse('dashboard')}")
+
+    def test_dashboard_muestra_kpis_y_distribucion_de_cuentas(self):
+        PlanCuenta.objects.all().delete()
+        self.crear_cuenta("1", TipoCuentaChoices.ACTIVO)
+        self.crear_cuenta(
+            "2",
+            TipoCuentaChoices.ACTIVO,
+            acepta_movimientos=False,
+        )
+        self.crear_cuenta("3", TipoCuentaChoices.INGRESO)
+        self.crear_cuenta("4", TipoCuentaChoices.PASIVO, activa=False)
+        Usuario.objects.create_user(username="usuario_inactivo", is_active=False)
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.get(reverse("dashboard"))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(
+            respuesta.context["kpis"],
+            {
+                "cuentas_activas": 3,
+                "cuentas_activas_con_movimientos": 2,
+                "cuentas_inactivas": 1,
+                "usuarios_activos": 1,
+            },
+        )
+        self.assertEqual(
+            respuesta.context["grafico_cuentas"],
+            {
+                "labels": ["Activo", "Pasivo", "Patrimonio", "Ingreso", "Gasto"],
+                "data": [2, 0, 0, 1, 0],
+            },
+        )
+
+    def test_dashboard_responde_sin_cuentas_activas(self):
+        PlanCuenta.objects.all().delete()
+        self.crear_cuenta("1", TipoCuentaChoices.ACTIVO, activa=False)
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.get(reverse("dashboard"))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.context["kpis"]["cuentas_activas"], 0)
+        self.assertEqual(respuesta.context["grafico_cuentas"]["data"], [0, 0, 0, 0, 0])
+        self.assertContains(respuesta, "No hay cuentas activas para mostrar en el gráfico.")
+        self.assertNotContains(respuesta, 'id="grafico-cuentas"')
 
     def test_dashboard_con_sesion(self):
         autenticado = self.client.login(username=self.usuario.username, password=self.password)
