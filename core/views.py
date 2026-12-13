@@ -3,10 +3,13 @@ import json
 from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
+from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import TemplateView
+
+from cuentas.models import PlanCuenta, TipoCuentaChoices
 
 from .datatables import respuesta_datatable
 from .forms import UsuarioCrearForm, UsuarioEditarForm
@@ -47,6 +50,38 @@ class DashboardView(LoginRequiredMixin, TemplateView):
     """Vista principal del panel inicial del sistema Contable."""
 
     template_name = "core/dashboard.html"
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        resumen_cuentas = PlanCuenta.objects.aggregate(
+            activas=Count("id", filter=Q(activa=True)),
+            activas_con_movimientos=Count(
+                "id",
+                filter=Q(activa=True, acepta_movimientos=True),
+            ),
+            inactivas=Count("id", filter=Q(activa=False)),
+        )
+        cuentas_por_tipo = dict(
+            PlanCuenta.objects.filter(activa=True)
+            .values("tipo_cuenta")
+            .annotate(total=Count("id"))
+            .values_list("tipo_cuenta", "total")
+        )
+
+        contexto["kpis"] = {
+            "cuentas_activas": resumen_cuentas["activas"],
+            "cuentas_activas_con_movimientos": resumen_cuentas["activas_con_movimientos"],
+            "cuentas_inactivas": resumen_cuentas["inactivas"],
+            "usuarios_activos": Usuario.objects.filter(is_active=True).count(),
+        }
+        contexto["grafico_cuentas"] = {
+            "labels": [etiqueta for _, etiqueta in TipoCuentaChoices.choices],
+            "data": [
+                cuentas_por_tipo.get(tipo, 0)
+                for tipo, _ in TipoCuentaChoices.choices
+            ],
+        }
+        return contexto
 
 
 class UsuariosListaView(RolRequeridoMixin, TemplateView):
