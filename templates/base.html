@@ -57,9 +57,13 @@
           </a>
 
           {% if user.is_superuser or user.rol == "admin" or user.rol == "contador" %}
-            <span class="nav-link app-nav-disabled" aria-disabled="true">
+            <a
+              class="nav-link text-white{% if request.resolver_match.url_name == 'empresa_info' %} active{% endif %}"
+              href="{% url 'empresa_info' %}"
+              {% if request.resolver_match.url_name == 'empresa_info' %}aria-current="page"{% endif %}
+            >
               <i class="bi bi-building me-2" aria-hidden="true"></i>Empresa y sucursales
-            </span>
+            </a>
             <span class="nav-link app-nav-disabled" aria-disabled="true">
               <i class="bi bi-shop me-2" aria-hidden="true"></i>Punto de venta
             </span>

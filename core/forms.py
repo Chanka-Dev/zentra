@@ -3,7 +3,33 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
+from .models import InformacionEmpresa
+
 Usuario = get_user_model()
+
+
+class InformacionEmpresaForm(forms.ModelForm):
+    """Validación de los datos institucionales de la empresa."""
+
+    class Meta:
+        model = InformacionEmpresa
+        fields = (
+            "razon_social",
+            "nombre_comercial",
+            "tipo_sociedad",
+            "nit",
+            "actividad_economica",
+            "direccion",
+            "telefono",
+            "correo",
+            "representante_legal",
+        )
+
+    def clean_nit(self):
+        return self.cleaned_data["nit"].strip()
+
+    def clean_correo(self):
+        return self.cleaned_data["correo"].strip().lower()
 
 
 class UsuarioCrearForm(forms.ModelForm):

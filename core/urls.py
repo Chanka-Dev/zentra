@@ -3,7 +3,10 @@ from django.urls import path
 
 from .views import (
     DashboardView,
+    InformacionEmpresaView,
     UsuariosListaView,
+    empresa_datos_json,
+    empresa_guardar_json,
     usuario_crear_json,
     usuario_editar_json,
     usuario_estado_json,
@@ -12,6 +15,9 @@ from .views import (
 
 urlpatterns = [
     path("", DashboardView.as_view(), name="dashboard"),
+    path("empresa/", InformacionEmpresaView.as_view(), name="empresa_info"),
+    path("empresa/datos/", empresa_datos_json, name="empresa_datos"),
+    path("empresa/guardar/", empresa_guardar_json, name="empresa_guardar"),
     path(
         "login/",
         LoginView.as_view(
