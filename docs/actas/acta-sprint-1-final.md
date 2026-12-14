@@ -56,3 +56,7 @@
 1. **Partir siempre desde `main` actualizado** (`git checkout main && git pull`) antes de crear cada rama nueva, para no arrastrar estructuras incompatibles ni archivos ajenos.
 2. **Subir entregables documentales dentro de su fecha límite** sin esperar a la revisión nocturna, respetando las carpetas definidas en `docs/`.
 3. **Respetar las reglas del tablero Paddock:** los colaboradores actualizan el estado de sus tareas hasta *Revisión de Código*; el cierre a *Completado* y ajustes de fechas límite corresponden únicamente al Scrum Master / Propietario.
+
+## 4. Trazabilidad de J-04 | S1 (actualización al 14 de diciembre de 2026)
+
+La tarjeta **J-04 | S1** corresponde al registro de la revisión y retrospectiva de Sprint 1 contenido en esta acta. La tabla de la sección 2 conserva el estado histórico al 10 de diciembre; no representa el estado actual de la tarea. Al 14 de diciembre, Paddock muestra J-04 | S1 en **Revisión de Código**, pendiente de aprobación para su cierre. Este archivo es la ubicación del acta; no se crea una copia separada para J-04.
