@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Plan de cuentas – Contable{% endblock %}
+{% block page_title %}Plan de cuentas{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Plan de cuentas</h1>
+    <p class="text-muted small mb-0">Catálogo jerárquico de cuentas contables.</p>
+  </div>
+  {% if puede_editar %}
+    <button type="button" id="btn-nueva-cuenta" class="btn btn-primary">
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nueva cuenta
+    </button>
+  {% endif %}
+</div>
+
+<section aria-label="Filtros del plan de cuentas" class="d-flex flex-wrap gap-3 mb-3">
+  <div>
+    <label for="filtro-tipo-cuenta" class="form-label small fw-semibold mb-1">Tipo de cuenta</label>
+    <select id="filtro-tipo-cuenta" class="form-select">
+      <option value="">Todos los tipos</option>
+      {% for valor, etiqueta in tipos_cuenta %}
+        <option value="{{ valor }}">{{ etiqueta }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="filtro-estado-cuenta" class="form-label small fw-semibold mb-1">Estado</label>
+    <select id="filtro-estado-cuenta" class="form-select">
+      <option value="">Todos los estados</option>
+      <option value="1">Activas</option>
+      <option value="0">Inactivas</option>
+    </select>
+  </div>
+</section>
+
+{% include "components/datatable.html" with tabla_id="tabla-plan-cuentas" tabla_clases="table table-hover align-middle w-100" encabezados=encabezados_tabla %}
+
+<div class="modal fade cuentas-modal-error" id="modal-error-plan-cuentas" tabindex="-1" aria-labelledby="modal-error-plan-cuentas-titulo" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h2 class="modal-title h5 mb-0" id="modal-error-plan-cuentas-titulo">No se pudo cargar el plan de cuentas</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex align-items-start gap-3">
+          <span class="cuentas-modal-error__icono" aria-hidden="true">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+          </span>
+          <p class="mb-0">No fue posible cargar o filtrar las cuentas. Verifica tu conexión e inténtalo nuevamente.</p>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if puede_editar %}
+  <div class="modal fade" id="modal-cuenta" tabindex="-1" aria-labelledby="modal-cuenta-titulo" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <form id="form-cuenta" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title h5 mb-0" id="modal-cuenta-titulo">Nueva cuenta</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="cuenta-id" value="">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label for="cuenta-codigo" class="form-label">Código</label>
+                <input type="text" id="cuenta-codigo" name="codigo" class="form-control font-mono" maxlength="255" required>
+                <div class="invalid-feedback" data-error-for="codigo"></div>
+              </div>
+              <div class="col-md-8">
+                <label for="cuenta-nombre" class="form-label">Nombre</label>
+                <input type="text" id="cuenta-nombre" name="nombre" class="form-control" maxlength="255" required>
+                <div class="invalid-feedback" data-error-for="nombre"></div>
+              </div>
+              <div class="col-md-6">
+                <label for="cuenta-tipo" class="form-label">Tipo de cuenta</label>
+                <select id="cuenta-tipo" name="tipo_cuenta" class="form-select" required>
+                  {% for valor, etiqueta in tipos_cuenta %}
+                    <option value="{{ valor }}">{{ etiqueta }}</option>
+                  {% endfor %}
+                </select>
+                <div class="invalid-feedback" data-error-for="tipo_cuenta"></div>
+              </div>
+              <div class="col-md-6">
+                <label for="cuenta-subtipo" class="form-label">Subtipo</label>
+                <select id="cuenta-subtipo" name="subtipo" class="form-select" required>
+                  {% for valor, etiqueta in subtipos %}
+                    <option value="{{ valor }}">{{ etiqueta }}</option>
+                  {% endfor %}
+                </select>
+                <div class="invalid-feedback" data-error-for="subtipo"></div>
+              </div>
+              <div class="col-md-4">
+                <label for="cuenta-nivel" class="form-label">Nivel</label>
+                <input type="number" id="cuenta-nivel" name="nivel" class="form-control" min="1" required>
+                <div class="invalid-feedback" data-error-for="nivel"></div>
+              </div>
+              <div class="col-md-8">
+                <label for="cuenta-padre" class="form-label">Cuenta padre</label>
+                <select id="cuenta-padre" name="cuenta_padre" class="form-select font-mono">
+                  <option value="" class="font-mono">Sin cuenta padre (raíz)</option>
+                </select>
+                <div class="invalid-feedback" data-error-for="cuenta_padre"></div>
+              </div>
+              <div class="col-md-6">
+                <label for="cuenta-naturaleza" class="form-label">Naturaleza</label>
+                <select id="cuenta-naturaleza" name="naturaleza" class="form-select" required>
+                  {% for valor, etiqueta in naturalezas %}
+                    <option value="{{ valor }}">{{ etiqueta }}</option>
+                  {% endfor %}
+                </select>
+                <div class="invalid-feedback" data-error-for="naturaleza"></div>
+              </div>
+              <div class="col-md-6 d-flex align-items-center pt-md-4">
+                <div class="form-check">
+                  <input type="checkbox" id="cuenta-acepta-movimientos" name="acepta_movimientos" class="form-check-input">
+                  <label for="cuenta-acepta-movimientos" class="form-check-label">Acepta movimientos</label>
+                </div>
+                <div class="invalid-feedback" data-error-for="acepta_movimientos"></div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" id="btn-guardar-cuenta" class="btn btn-primary">Guardar cuenta</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modal-estado-cuenta" tabindex="-1" aria-labelledby="modal-estado-cuenta-titulo" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h5 mb-0" id="modal-estado-cuenta-titulo">Confirmar cambio de estado</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div id="modal-estado-cuenta-alerta" class="mb-3" aria-live="assertive"></div>
+          <p id="modal-estado-cuenta-mensaje" class="mb-0"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" id="btn-confirmar-estado-cuenta" class="btn btn-danger">Confirmar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{{ urls_plan_cuentas|json_script:"plan-cuentas-urls" }}
+{{ tipos_cuenta|json_script:"plan-cuentas-tipos" }}
+{{ subtipos|json_script:"plan-cuentas-subtipos" }}
+{{ naturalezas|json_script:"plan-cuentas-naturalezas" }}
+{{ puede_editar|json_script:"plan-cuentas-puede-editar" }}
+<script src="{% static 'js/modulos/cuentas.js' %}"></script>
+{% endblock %}

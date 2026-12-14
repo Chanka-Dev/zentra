@@ -1,18 +1,61 @@
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.http import JsonResponse
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
+from django.views.generic import TemplateView
 
 from core.api import errores_formulario, parsear_json
 from core.datatables import respuesta_datatable
-from core.mixins import rol_requerido
+from core.mixins import RolRequeridoMixin, rol_requerido
 
 from .forms import PlanCuentaForm
-from .models import PlanCuenta
+from .models import (
+    NaturalezaCuentaChoices,
+    PlanCuenta,
+    TipoCuentaChoices,
+)
 
 Usuario = get_user_model()
 ROLES_LECTURA = (Usuario.Rol.ADMIN, Usuario.Rol.CONTADOR, Usuario.Rol.CONSULTA)
 ROLES_ESCRITURA = (Usuario.Rol.ADMIN, Usuario.Rol.CONTADOR)
+
+
+class PlanCuentasView(RolRequeridoMixin, TemplateView):
+    template_name = "cuentas/plan_cuentas.html"
+    roles_permitidos = ROLES_LECTURA
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["urls_plan_cuentas"] = {
+            "datos": reverse("cuentas:plan_cuentas_datos"),
+            "crear": reverse("cuentas:plan_cuenta_crear"),
+            "detalle": reverse("cuentas:plan_cuenta_detalle", args=(0,)).replace(
+                "/0/", "/{id}/", 1
+            ),
+            "editar": reverse("cuentas:plan_cuenta_editar", args=(0,)).replace(
+                "/0/", "/{id}/", 1
+            ),
+            "estado": reverse("cuentas:plan_cuenta_estado", args=(0,)).replace(
+                "/0/", "/{id}/", 1
+            ),
+        }
+        contexto["tipos_cuenta"] = TipoCuentaChoices.choices
+        contexto["subtipos"] = PlanCuentaForm.base_fields["subtipo"].choices
+        contexto["naturalezas"] = NaturalezaCuentaChoices.choices
+        contexto["puede_editar"] = self.request.user.rol in ROLES_ESCRITURA
+        contexto["encabezados_tabla"] = (
+            "Código",
+            "Nombre",
+            "Tipo",
+            "Subtipo",
+            "Nivel",
+            "Movimientos",
+            "Estado",
+        )
+        if contexto["puede_editar"]:
+            contexto["encabezados_tabla"] += ("Acciones",)
+        return contexto
 
 
 def _serializar_cuenta(cuenta):
