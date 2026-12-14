@@ -7,6 +7,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import reverse
 
 from core.datatables import respuesta_datatable
+from core.models import InformacionEmpresa
 from cuentas.models import PlanCuenta, TipoCuentaChoices
 
 Usuario = get_user_model()
@@ -519,4 +520,99 @@ class UsuariosYRolesTests(TestCase):
 
         self.client.logout()
         self.assertFalse(self.client.login(username=self.consulta.username, password=self.clave))
+
+
+class InformacionEmpresaTests(TestCase):
+    def setUp(self):
+        self.clave = f"Zentra_{secrets.token_urlsafe(12)}!9"
+        self.admin = Usuario.objects.create_user(
+            username="empresa_admin",
+            password=self.clave,
+            rol=Usuario.Rol.ADMIN,
+        )
+        self.contador = Usuario.objects.create_user(
+            username="empresa_contador",
+            password=self.clave,
+            rol=Usuario.Rol.CONTADOR,
+        )
+        self.consulta = Usuario.objects.create_user(
+            username="empresa_consulta",
+            password=self.clave,
+            rol=Usuario.Rol.CONSULTA,
+        )
+        self.datos = {
+            "razon_social": "Comercial La Canasta S.R.L.",
+            "nombre_comercial": "La Canasta",
+            "tipo_sociedad": "Sociedad de Responsabilidad Limitada",
+            "nit": "1029384756",
+            "actividad_economica": "Venta minorista de alimentos",
+            "direccion": "Av. Principal 123, Santa Cruz",
+            "telefono": "+591 3 123-4567",
+            "correo": "contacto@canasta.example",
+            "representante_legal": "Representante de prueba",
+        }
+
+    def guardar_empresa(self, datos):
+        return self.client.post(
+            reverse("empresa_guardar"),
+            data=json.dumps(datos),
+            content_type="application/json",
+        )
+
+    def test_admin_crea_actualiza_y_consulta_datos_de_empresa(self):
+        self.client.force_login(self.admin)
+
+        respuesta_vacia = self.client.get(reverse("empresa_datos"))
+        self.assertEqual(respuesta_vacia.status_code, 200)
+        self.assertEqual(json.loads(respuesta_vacia.content)["data"], {})
+
+        creada = self.guardar_empresa(self.datos)
+        self.assertEqual(creada.status_code, 201)
+        self.assertEqual(json.loads(creada.content)["data"]["nit"], self.datos["nit"])
+        self.assertEqual(InformacionEmpresa.objects.count(), 1)
+        self.assertEqual(InformacionEmpresa.objects.get().pk, 1)
+
+        actualizada = self.guardar_empresa(
+            {**self.datos, "nombre_comercial": "La Canasta Actualizada"}
+        )
+        self.assertEqual(actualizada.status_code, 200)
+        self.assertEqual(
+            json.loads(actualizada.content)["data"]["nombre_comercial"],
+            "La Canasta Actualizada",
+        )
+        self.assertEqual(InformacionEmpresa.objects.count(), 1)
+
+        self.client.force_login(self.contador)
+        respuesta_pagina = self.client.get(reverse("empresa_info"))
+        self.assertEqual(respuesta_pagina.status_code, 200)
+        self.assertContains(respuesta_pagina, "Información de la empresa")
+        respuesta_datos = self.client.get(reverse("empresa_datos"))
+        self.assertEqual(respuesta_datos.status_code, 200)
+
+    def test_endpoint_rechaza_json_invalido_y_datos_invalidos(self):
+        self.client.force_login(self.admin)
+
+        json_invalido = self.client.post(
+            reverse("empresa_guardar"),
+            data="{",
+            content_type="application/json",
+        )
+        self.assertEqual(json_invalido.status_code, 400)
+
+        datos_invalidos = self.guardar_empresa({**self.datos, "correo": "correo-invalido"})
+        self.assertEqual(datos_invalidos.status_code, 400)
+        errores = json.loads(datos_invalidos.content)["errores"]
+        self.assertIn("correo", errores)
+        self.assertFalse(InformacionEmpresa.objects.exists())
+
+    def test_solo_admin_y_contador_pueden_acceder(self):
+        self.client.force_login(self.consulta)
+
+        self.assertEqual(self.client.get(reverse("empresa_info")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("empresa_datos")).status_code, 403)
+        self.assertEqual(self.guardar_empresa(self.datos).status_code, 403)
+
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("empresa_datos")).status_code, 401)
+        self.assertEqual(self.client.get(reverse("empresa_info")).status_code, 302)
 

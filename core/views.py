@@ -12,10 +12,22 @@ from django.views.generic import TemplateView
 from cuentas.models import PlanCuenta, TipoCuentaChoices
 
 from .datatables import respuesta_datatable
-from .forms import UsuarioCrearForm, UsuarioEditarForm
+from .forms import InformacionEmpresaForm, UsuarioCrearForm, UsuarioEditarForm
 from .mixins import RolRequeridoMixin, rol_requerido
+from .models import InformacionEmpresa
 
 Usuario = get_user_model()
+EMPRESA_CAMPOS = (
+    "razon_social",
+    "nombre_comercial",
+    "tipo_sociedad",
+    "nit",
+    "actividad_economica",
+    "direccion",
+    "telefono",
+    "correo",
+    "representante_legal",
+)
 
 
 def _parsear_json(request):
@@ -44,6 +56,10 @@ def _serializar_usuario(usuario, actual_id=None):
 
 def _errores_formulario(form):
     return {campo: [str(msg) for msg in msgs] for campo, msgs in form.errors.items()}
+
+
+def _serializar_empresa(empresa):
+    return {campo: getattr(empresa, campo) for campo in EMPRESA_CAMPOS}
 
 
 class DashboardView(LoginRequiredMixin, TemplateView):
@@ -82,6 +98,59 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             ],
         }
         return contexto
+
+
+class InformacionEmpresaView(RolRequeridoMixin, TemplateView):
+    """Pantalla de datos institucionales para administración y contabilidad."""
+
+    roles_permitidos = (Usuario.Rol.ADMIN, Usuario.Rol.CONTADOR)
+    template_name = "core/empresa.html"
+
+
+@require_GET
+@rol_requerido(Usuario.Rol.ADMIN, Usuario.Rol.CONTADOR)
+def empresa_datos_json(request):
+    empresa = InformacionEmpresa.objects.filter(pk=1).first()
+    datos = _serializar_empresa(empresa) if empresa else {}
+    return JsonResponse({"ok": True, "data": datos})
+
+
+@require_POST
+@rol_requerido(Usuario.Rol.ADMIN, Usuario.Rol.CONTADOR)
+def empresa_guardar_json(request):
+    datos = _parsear_json(request)
+    if datos is None:
+        return JsonResponse(
+            {"ok": False, "errores": {}, "mensaje": "Cuerpo JSON inválido."},
+            status=400,
+        )
+
+    empresa_existente = InformacionEmpresa.objects.filter(pk=1).first()
+    form = InformacionEmpresaForm(datos, instance=empresa_existente)
+    if not form.is_valid():
+        return JsonResponse(
+            {
+                "ok": False,
+                "errores": _errores_formulario(form),
+                "mensaje": "Revisa los datos ingresados.",
+            },
+            status=400,
+        )
+
+    with transaction.atomic():
+        empresa = form.save(commit=False)
+        if empresa_existente is None:
+            empresa.pk = 1
+        empresa.save()
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "data": _serializar_empresa(empresa),
+            "mensaje": "Información de la empresa guardada correctamente.",
+        },
+        status=201 if empresa_existente is None else 200,
+    )
 
 
 class UsuariosListaView(RolRequeridoMixin, TemplateView):

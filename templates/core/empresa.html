@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Información de la empresa – Contable{% endblock %}
+{% block page_title %}Información de la empresa{% endblock %}
+
+{% block content %}
+<section aria-labelledby="empresa-heading">
+  <div class="mb-4">
+    <h1 id="empresa-heading" class="h3 fw-bold mb-1">Información de la empresa</h1>
+    <p class="text-body-secondary small mb-0">
+      Administra los datos institucionales utilizados por Zentra.
+    </p>
+  </div>
+
+  <div id="empresa-alertas" aria-live="polite"></div>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white border-bottom py-3">
+      <h2 class="h5 mb-0">Datos generales</h2>
+    </div>
+    <div class="card-body">
+      <form
+        id="form-empresa"
+        data-url-datos="{% url 'empresa_datos' %}"
+        data-url-guardar="{% url 'empresa_guardar' %}"
+        novalidate
+      >
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="empresa-razon-social" class="form-label">Razón social</label>
+            <input type="text" id="empresa-razon-social" name="razon_social" class="form-control" maxlength="180" required>
+            <div class="invalid-feedback" data-error-for="razon_social"></div>
+          </div>
+          <div class="col-md-6">
+            <label for="empresa-nombre-comercial" class="form-label">Nombre comercial</label>
+            <input type="text" id="empresa-nombre-comercial" name="nombre_comercial" class="form-control" maxlength="180">
+            <div class="invalid-feedback" data-error-for="nombre_comercial"></div>
+          </div>
+          <div class="col-md-6">
+            <label for="empresa-tipo-sociedad" class="form-label">Tipo de sociedad</label>
+            <input type="text" id="empresa-tipo-sociedad" name="tipo_sociedad" class="form-control" maxlength="100" required>
+            <div class="invalid-feedback" data-error-for="tipo_sociedad"></div>
+          </div>
+          <div class="col-md-6">
+            <label for="empresa-nit" class="form-label">NIT</label>
+            <input type="text" id="empresa-nit" name="nit" class="form-control" maxlength="20" required>
+            <div class="invalid-feedback" data-error-for="nit"></div>
+          </div>
+          <div class="col-12">
+            <label for="empresa-actividad" class="form-label">Actividad económica</label>
+            <input type="text" id="empresa-actividad" name="actividad_economica" class="form-control" maxlength="200" required>
+            <div class="invalid-feedback" data-error-for="actividad_economica"></div>
+          </div>
+          <div class="col-12">
+            <label for="empresa-direccion" class="form-label">Dirección casa matriz</label>
+            <input type="text" id="empresa-direccion" name="direccion" class="form-control" maxlength="240" required>
+            <div class="invalid-feedback" data-error-for="direccion"></div>
+          </div>
+          <div class="col-md-6">
+            <label for="empresa-telefono" class="form-label">Teléfono</label>
+            <input type="tel" id="empresa-telefono" name="telefono" class="form-control" maxlength="32" required>
+            <div class="invalid-feedback" data-error-for="telefono"></div>
+          </div>
+          <div class="col-md-6">
+            <label for="empresa-correo" class="form-label">Correo electrónico</label>
+            <input type="email" id="empresa-correo" name="correo" class="form-control" maxlength="254" required>
+            <div class="invalid-feedback" data-error-for="correo"></div>
+          </div>
+          <div class="col-12">
+            <label for="empresa-representante" class="form-label">Representante legal</label>
+            <input type="text" id="empresa-representante" name="representante_legal" class="form-control" maxlength="180" required>
+            <div class="invalid-feedback" data-error-for="representante_legal"></div>
+          </div>
+        </div>
+        <div class="d-flex justify-content-end mt-4">
+          <button type="submit" id="btn-guardar-empresa" class="btn btn-primary">
+            <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Guardar información
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modulos/empresa.js' %}"></script>
+{% endblock %}
