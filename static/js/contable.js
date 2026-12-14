@@ -57,6 +57,7 @@
     const destinoAlerta = solicitud.destinoAlerta;
     const alertaBloqueante = solicitud.alertaBloqueante;
     const omitirAlertaValidacion = solicitud.omitirAlertaValidacion === true;
+    const omitirToastError = solicitud.omitirToastError === true;
     const boton = solicitud.boton;
     const metodo = String(
       (opciones && (opciones.method || opciones.type)) || solicitud.method || "GET"
@@ -65,6 +66,7 @@
     delete solicitud.destinoAlerta;
     delete solicitud.alertaBloqueante;
     delete solicitud.omitirAlertaValidacion;
+    delete solicitud.omitirToastError;
     delete solicitud.boton;
 
     const $boton = boton == null ? $() : $(boton);
@@ -93,7 +95,13 @@
 
     return $.ajax(solicitud)
       .fail(function (xhr) {
-        Contable.errorAjax(xhr, destinoAlerta, alertaBloqueante, omitirAlertaValidacion);
+        Contable.errorAjax(
+          xhr,
+          destinoAlerta,
+          alertaBloqueante,
+          omitirAlertaValidacion,
+          omitirToastError
+        );
       })
       .always(function () {
         $boton.each(function (indice) {
@@ -205,7 +213,13 @@
     return toast;
   };
 
-  Contable.errorAjax = function (xhr, destinoAlerta, alertaBloqueante, omitirAlertaValidacion) {
+  Contable.errorAjax = function (
+    xhr,
+    destinoAlerta,
+    alertaBloqueante,
+    omitirAlertaValidacion,
+    omitirToastError
+  ) {
     const respuesta = xhr.responseJSON || {};
     const mensaje = respuesta.mensaje || "Ocurrió un error. Intenta de nuevo.";
     if ([400, 422].includes(xhr.status)) {
@@ -217,7 +231,9 @@
       }
       return;
     }
-    Contable.toast("error", mensaje);
+    if (!omitirToastError) {
+      Contable.toast("error", mensaje);
+    }
   };
 
   // Formato de moneda en español de Bolivia; conserva el valor numérico para ordenar.

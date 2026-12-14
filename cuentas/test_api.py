@@ -141,3 +141,56 @@ class PlanCuentaApiTests(TestCase):
 
         self.assertEqual(respuesta.status_code, 403)
         self.assertFalse(PlanCuenta.objects.filter(codigo="1.1.1.98").exists())
+
+    def test_pagina_plan_cuentas_expone_urls_catalogos_y_solo_lectura(self):
+        consulta = Usuario.objects.create_user(
+            username="consulta_pagina_plan",
+            password=secrets.token_urlsafe(16),
+            rol=Usuario.Rol.CONSULTA,
+        )
+        self.client.force_login(consulta)
+
+        respuesta = self.client.get(reverse("cuentas:plan_cuentas"))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(respuesta.context["puede_editar"])
+        self.assertEqual(
+            respuesta.context["urls_plan_cuentas"]["datos"],
+            reverse("cuentas:plan_cuentas_datos"),
+        )
+        self.assertEqual(
+            respuesta.context["urls_plan_cuentas"]["crear"],
+            reverse("cuentas:plan_cuenta_crear"),
+        )
+        self.assertEqual(
+            respuesta.context["urls_plan_cuentas"]["detalle"],
+            "/cuentas/plan-cuentas/{id}/",
+        )
+        self.assertContains(respuesta, 'id="plan-cuentas-urls"')
+        self.assertContains(respuesta, 'id="plan-cuentas-tipos"')
+        self.assertContains(respuesta, 'id="plan-cuentas-subtipos"')
+        self.assertContains(respuesta, 'id="plan-cuentas-naturalezas"')
+        self.assertContains(respuesta, 'id="plan-cuentas-puede-editar"')
+        self.assertContains(respuesta, 'class="table-card"')
+        self.assertContains(respuesta, "table-sticky")
+        self.assertNotContains(respuesta, "table-striped")
+        self.assertNotContains(respuesta, 'id="btn-nueva-cuenta"')
+        self.assertNotContains(respuesta, 'id="modal-estado-cuenta"')
+
+    def test_contador_puede_editar_en_pagina_plan_cuentas(self):
+        contador = Usuario.objects.create_user(
+            username="contador_pagina_plan",
+            password=secrets.token_urlsafe(16),
+            rol=Usuario.Rol.CONTADOR,
+        )
+        self.client.force_login(contador)
+
+        respuesta = self.client.get(reverse("cuentas:plan_cuentas"))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.context["puede_editar"])
+        self.assertContains(respuesta, 'id="btn-nueva-cuenta"')
+        self.assertContains(respuesta, 'id="modal-cuenta"')
+        self.assertContains(respuesta, 'data-error-for="codigo"')
+        self.assertContains(respuesta, 'id="modal-estado-cuenta"')
+        self.assertContains(respuesta, "Acciones")

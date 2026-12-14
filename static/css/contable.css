@@ -197,11 +197,16 @@ table.table.dataTable.table-hover > tbody > tr:hover > * {
   white-space: nowrap;
 }
 
-.badge-estado--contabilizado,
-.badge-estado--activa {
+.badge-estado--contabilizado {
   background-color: var(--success-bg);
   border: 1px solid var(--success-border);
   color: var(--success-text);
+}
+
+.badge-estado--activa {
+  background-color: #ECFDF3;
+  border: 1px solid #ABEFC6;
+  color: #067647;
 }
 
 .badge-estado--pendiente {
@@ -210,8 +215,14 @@ table.table.dataTable.table-hover > tbody > tr:hover > * {
   color: var(--warning-text);
 }
 
-.badge-estado--anulado,
 .badge-estado--inactiva {
+  background-color: #EEF1F6;
+  border: 1px solid #E1E6EF;
+  color: #5B6678;
+  text-decoration: line-through;
+}
+
+.badge-estado--anulado {
   background-color: var(--danger-bg);
   border: 1px solid var(--danger-border);
   color: var(--danger-text);
@@ -468,4 +479,37 @@ header.navbar :where(a, button):focus-visible {
     margin-left: 0 !important;
     padding-top: 0.5rem;
   }
+}
+
+.cuentas-accion {
+  height: 32px;
+  padding: 0;
+  width: 32px;
+}
+
+.cuentas-modal-error .modal-content {
+  background-color: #FFFFFF;
+  border: 1px solid #E1E6EF;
+  border-radius: 12px;
+}
+
+.cuentas-modal-error__icono {
+  align-items: center;
+  background-color: #FEF3F2;
+  border-radius: 50%;
+  color: #B42318;
+  display: inline-flex;
+  flex: 0 0 48px;
+  height: 48px;
+  justify-content: center;
+}
+
+#filtro-tipo-cuenta,
+#filtro-estado-cuenta {
+  text-align: left !important;
+  text-align-last: left !important;
+  padding: 0.45rem 2.6rem 0.45rem 0.95rem !important;
+  background-position: right 0.85rem center !important;
+  min-width: 13.5rem !important;
+  width: auto !important;
 }
