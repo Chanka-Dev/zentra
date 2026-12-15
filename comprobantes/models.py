@@ -78,6 +78,20 @@ class Comprobante(ModeloBase):
     )
     fecha_anulacion = models.DateTimeField(null=True, blank=True)
     motivo_anulacion = models.CharField(max_length=255, blank=True, default="")
+    cliente = models.ForeignKey(
+        "cartera.Cliente",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="comprobantes",
+    )
+    proveedor = models.ForeignKey(
+        "cartera.Proveedor",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="comprobantes",
+    )
 
     class Meta:
         db_table = "comprobantes"
@@ -94,6 +108,10 @@ class Comprobante(ModeloBase):
             models.CheckConstraint(
                 condition=Q(total_haber__gte=Decimal("0.00")),
                 name="comprobante_total_haber_no_negativo",
+            ),
+            models.CheckConstraint(
+                condition=Q(cliente__isnull=True) | Q(proveedor__isnull=True),
+                name="comprobante_un_solo_tercero",
             ),
             models.CheckConstraint(
                 condition=Q(tipo__in=TipoComprobanteChoices.values),

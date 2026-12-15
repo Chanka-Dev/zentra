@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 from django.utils import timezone
 
+from cartera.models import Cliente, Proveedor
 from cuentas.models import PlanCuenta
 
 from .models import (
@@ -143,10 +144,30 @@ def _validar_cabecera_y_lineas(datos: dict) -> dict:
         if len(referencia) > 100:
             errores["referencia"] = ["La referencia no puede exceder los 100 caracteres."]
 
+    cliente_id_raw = datos.get("cliente_id")
+    proveedor_id_raw = datos.get("proveedor_id")
+    cliente_id = _parsear_entero_positivo(cliente_id_raw)
+    proveedor_id = _parsear_entero_positivo(proveedor_id_raw)
+    if cliente_id_raw not in (None, "") and cliente_id is None:
+        errores["cliente_id"] = ["Selecciona un cliente válido."]
+    if proveedor_id_raw not in (None, "") and proveedor_id is None:
+        errores["proveedor_id"] = ["Selecciona un proveedor válido."]
+    if cliente_id and proveedor_id:
+        errores["tercero"] = ["Un comprobante solo puede asociarse a un cliente o proveedor."]
+
     lineas_raw = datos.get("lineas")
     if not isinstance(lineas_raw, list) or len(lineas_raw) < 2:
         errores["lineas"] = ["Un comprobante requiere al menos 2 líneas de detalle."]
 
+    if errores:
+        raise ErrorValidacionComprobante(errores)
+
+    cliente = Cliente.objects.filter(pk=cliente_id).first() if cliente_id else None
+    proveedor = Proveedor.objects.filter(pk=proveedor_id).first() if proveedor_id else None
+    if cliente_id and cliente is None:
+        errores["cliente_id"] = ["El cliente seleccionado no existe."]
+    if proveedor_id and proveedor is None:
+        errores["proveedor_id"] = ["El proveedor seleccionado no existe."]
     if errores:
         raise ErrorValidacionComprobante(errores)
 
@@ -264,6 +285,8 @@ def _validar_cabecera_y_lineas(datos: dict) -> dict:
         "fecha": fecha,
         "concepto": concepto,
         "referencia": referencia,
+        "cliente": cliente,
+        "proveedor": proveedor,
         "lineas": lineas_limpias,
         "total_debe": total_debe,
         "total_haber": total_haber,
@@ -310,6 +333,8 @@ def crear_comprobante(datos: dict, usuario) -> Comprobante:
         fecha=limpio["fecha"],
         concepto=limpio["concepto"],
         referencia=limpio["referencia"],
+        cliente=limpio["cliente"],
+        proveedor=limpio["proveedor"],
         estado=estado,
         total_debe=limpio["total_debe"],
         total_haber=limpio["total_haber"],
@@ -356,6 +381,8 @@ def actualizar_comprobante(comprobante_id: int, datos: dict, usuario) -> Comprob
     comprobante.fecha = limpio["fecha"]
     comprobante.concepto = limpio["concepto"]
     comprobante.referencia = limpio["referencia"]
+    comprobante.cliente = limpio["cliente"]
+    comprobante.proveedor = limpio["proveedor"]
     comprobante.total_debe = limpio["total_debe"]
     comprobante.total_haber = limpio["total_haber"]
 
