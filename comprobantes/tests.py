@@ -387,6 +387,81 @@ class ComprobantesNumeracionYFlujoEstadoTests(ComprobantesBaseTestCase):
 
 
 class ComprobantesSeguridadYConsultasTests(ComprobantesBaseTestCase):
+    def test_superusuario_puede_editar_en_pagina_lista(self):
+        superusuario = Usuario.objects.create_superuser(
+            username="superuser_comp",
+            password=secrets.token_urlsafe(16),
+        )
+        self.client.force_login(superusuario)
+
+        respuesta = self.client.get(reverse("comprobantes:lista"))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.context["puede_editar"])
+
+    def test_pagina_lista_exige_rol_de_lectura_y_oculta_edicion_a_consulta(self):
+        url = reverse("comprobantes:lista")
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+        self.client.force_login(self.consulta)
+        respuesta_consulta = self.client.get(url)
+        self.assertEqual(respuesta_consulta.status_code, 200)
+        self.assertFalse(respuesta_consulta.context["puede_editar"])
+        self.assertContains(respuesta_consulta, 'data-puede-editar="false"')
+        self.assertNotContains(respuesta_consulta, "btn-nuevo-comprobante")
+        self.assertNotContains(respuesta_consulta, "btn-confirmar-detalle")
+        self.assertNotContains(respuesta_consulta, "modal-anular-comprobante")
+
+        self.client.force_login(self.contador)
+        respuesta_contador = self.client.get(url)
+        self.assertEqual(respuesta_contador.status_code, 200)
+        self.assertTrue(respuesta_contador.context["puede_editar"])
+        self.assertContains(respuesta_contador, 'data-puede-editar="true"')
+        self.assertContains(respuesta_contador, "btn-nuevo-comprobante")
+        self.assertContains(respuesta_contador, "btn-editar-detalle")
+        self.assertContains(respuesta_contador, "btn-confirmar-detalle")
+        self.assertContains(respuesta_contador, "btn-anular-detalle")
+
+    def test_pagina_lista_renderiza_filtros_formulario_y_urls_ajax(self):
+        self.client.force_login(self.contador)
+        url_confirmar = reverse("comprobantes:confirmar_json", args=(0,)).replace(
+            "/0/confirmar/", "/{id}/confirmar/", 1
+        )
+        url_anular = reverse("comprobantes:anular_json", args=(0,)).replace(
+            "/0/anular/", "/{id}/anular/", 1
+        )
+
+        respuesta = self.client.get(reverse("comprobantes:lista"))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTemplateUsed(respuesta, "comprobantes/lista.html")
+        for elemento in (
+            'id="tabla-comprobantes"',
+            'id="comprobantes-config"',
+            'id="filtro-tipo-comprobante"',
+            'id="filtro-estado-comprobante"',
+            'id="filtro-fecha-desde"',
+            'id="filtro-fecha-hasta"',
+            'id="modal-detalle-comprobante"',
+            'id="form-comprobante"',
+            'id="modal-anular-comprobante"',
+            'id="anular-comprobante-motivo"',
+            'data-url-datos="{}"'.format(reverse("comprobantes:datatable_json")),
+            'data-url-crear="{}"'.format(reverse("comprobantes:crear_json")),
+        ):
+            with self.subTest(elemento=elemento):
+                self.assertContains(respuesta, elemento)
+        self.assertContains(
+            respuesta,
+            'data-url-confirmar="{}"'.format(url_confirmar),
+        )
+        self.assertContains(
+            respuesta,
+            'data-url-anular="{}"'.format(url_anular),
+        )
+        self.assertNotContains(respuesta, 'type="application/json"')
+        self.assertNotContains(respuesta, " style=")
+
     def test_endpoints_exigen_autenticacion_y_respetan_roles(self):
         self.client.force_login(self.contador)
         comp_id = self._post_json(

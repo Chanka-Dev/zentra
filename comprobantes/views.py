@@ -4,13 +4,15 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
+from django.views.generic import TemplateView
 
 from core.datatables import respuesta_datatable
-from core.mixins import rol_requerido
+from core.mixins import RolRequeridoMixin, rol_requerido
 from cuentas.models import PlanCuenta
 
-from .models import Comprobante
+from .models import Comprobante, EstadoComprobanteChoices, TipoComprobanteChoices
 from .services import (
     ErrorValidacionComprobante,
     actualizar_comprobante,
@@ -22,6 +24,47 @@ from .services import (
 Usuario = get_user_model()
 ROLES_LECTURA = (Usuario.Rol.ADMIN, Usuario.Rol.CONTADOR, Usuario.Rol.CONSULTA)
 ROLES_ESCRITURA = (Usuario.Rol.ADMIN, Usuario.Rol.CONTADOR)
+
+
+class ComprobantesView(RolRequeridoMixin, TemplateView):
+    template_name = "comprobantes/lista.html"
+    roles_permitidos = ROLES_LECTURA
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["urls_comprobantes"] = {
+            "datos": reverse("comprobantes:datatable_json"),
+            "cuentas": reverse("comprobantes:cuentas_json"),
+            "crear": reverse("comprobantes:crear_json"),
+            "detalle": reverse("comprobantes:detalle_json", args=(0,)).replace(
+                "/0/", "/{id}/", 1
+            ),
+            "editar": reverse("comprobantes:editar_json", args=(0,)).replace(
+                "/0/editar/", "/{id}/editar/", 1
+            ),
+            "confirmar": reverse("comprobantes:confirmar_json", args=(0,)).replace(
+                "/0/confirmar/", "/{id}/confirmar/", 1
+            ),
+            "anular": reverse("comprobantes:anular_json", args=(0,)).replace(
+                "/0/anular/", "/{id}/anular/", 1
+            ),
+        }
+        contexto["tipos_comprobante"] = TipoComprobanteChoices.choices
+        contexto["estados_comprobante"] = EstadoComprobanteChoices.choices
+        contexto["puede_editar"] = (
+            self.request.user.is_superuser or self.request.user.rol in ROLES_ESCRITURA
+        )
+        contexto["encabezados_tabla"] = (
+            "Número",
+            "Fecha",
+            "Tipo",
+            "Concepto",
+            "Debe",
+            "Haber",
+            "Estado",
+            "Acciones",
+        )
+        return contexto
 
 
 def _parsear_json(request):
