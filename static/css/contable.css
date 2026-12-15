@@ -487,13 +487,15 @@ header.navbar :where(a, button):focus-visible {
   width: 32px;
 }
 
-.cuentas-modal-error .modal-content {
+.cuentas-modal-error .modal-content,
+.comprobantes-modal-error .modal-content {
   background-color: #FFFFFF;
   border: 1px solid #E1E6EF;
   border-radius: 12px;
 }
 
-.cuentas-modal-error__icono {
+.cuentas-modal-error__icono,
+.comprobantes-modal-error__icono {
   align-items: center;
   background-color: #FEF3F2;
   border-radius: 50%;
@@ -505,11 +507,60 @@ header.navbar :where(a, button):focus-visible {
 }
 
 #filtro-tipo-cuenta,
-#filtro-estado-cuenta {
+#filtro-estado-cuenta,
+#filtro-tipo-comprobante,
+#filtro-estado-comprobante {
   text-align: left !important;
   text-align-last: left !important;
   padding: 0.45rem 2.6rem 0.45rem 0.95rem !important;
   background-position: right 0.85rem center !important;
   min-width: 13.5rem !important;
   width: auto !important;
+}
+
+.comprobantes-guardar:disabled {
+  --bs-btn-disabled-color: #5B6678;
+  --bs-btn-disabled-bg: #E1E6EF;
+  --bs-btn-disabled-border-color: #E1E6EF;
+  background-color: #E1E6EF;
+  border-color: #E1E6EF;
+  color: #5B6678;
+  opacity: 1;
+}
+
+.comprobantes-estado {
+  align-items: center;
+  border: 1px solid transparent;
+  display: inline-flex;
+  font-size: 0.75rem;
+  font-weight: 600;
+  gap: 0.25rem;
+}
+
+.comprobantes-estado--anulado {
+  background-color: #EEF1F6;
+  border-color: #E1E6EF;
+  color: #5B6678;
+}
+
+.comprobantes-estado--confirmado {
+  background-color: #ECFDF3;
+  border-color: #ABEFC6;
+  color: #067647;
+}
+
+.comprobantes-estado--borrador {
+  background-color: #FFFAEB;
+  border-color: #FEDF89;
+  color: #B54708;
+}
+
+#tabla-comprobantes > tfoot > tr > *,
+#modal-detalle-comprobante .table > tfoot > tr > * {
+  border-top: 2px solid #0B0F14;
+}
+
+#tabla-lineas-comprobante .comprobantes-totales--descuadrados .comprobantes-total-importe,
+#tabla-lineas-comprobante .comprobantes-totales--descuadrados .comprobantes-total-alerta {
+  color: #B42318;
 }

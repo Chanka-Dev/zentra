@@ -98,7 +98,11 @@
                 href="{% url 'cuentas:plan_cuentas' %}"
                 {% if request.resolver_match.url_name == 'plan_cuentas' %}aria-current="page"{% endif %}
               >Plan de cuentas</a>
-              <span class="nav-link app-nav-disabled" aria-disabled="true">Comprobantes</span>
+              <a
+                class="nav-link text-white{% if request.resolver_match.namespace == 'comprobantes' %} active{% endif %}"
+                href="{% url 'comprobantes:lista' %}"
+                {% if request.resolver_match.namespace == 'comprobantes' %}aria-current="page"{% endif %}
+              >Comprobantes</a>
               <span class="nav-link app-nav-disabled" aria-disabled="true">Libros contables</span>
             </div>
 
