@@ -8,8 +8,9 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
-from comprobantes.models import Comprobante, EstadoComprobanteChoices
+from comprobantes.models import Comprobante, ComprobanteLinea, EstadoComprobanteChoices
 from core.mixins import rol_requerido
+from cuentas.models import NaturalezaCuentaChoices, PlanCuenta
 
 Usuario = get_user_model()
 ROLES_LECTURA = (Usuario.Rol.ADMIN, Usuario.Rol.CONTADOR, Usuario.Rol.CONSULTA)
@@ -112,6 +113,140 @@ def diario_json(request):
                 "comprobantes": len(data),
                 "total_debe": f"{resumen['total_debe'] or Decimal('0.00'):.2f}",
                 "total_haber": f"{resumen['total_haber'] or Decimal('0.00'):.2f}",
+            },
+            "mensaje": "",
+        }
+    )
+
+
+@require_GET
+@rol_requerido(*ROLES_LECTURA)
+def mayor_json(request):
+    valor_cuenta = request.GET.get("cuenta_id", "")
+    try:
+        cuenta_id = int(valor_cuenta)
+    except (TypeError, ValueError):
+        cuenta_id = None
+
+    cuenta = (
+        PlanCuenta.objects.filter(pk=cuenta_id, acepta_movimientos=True).first()
+        if cuenta_id is not None
+        else None
+    )
+    if cuenta is None:
+        return JsonResponse(
+            {
+                "ok": False,
+                "errores": {
+                    "cuenta_id": ["Selecciona una cuenta de detalle válida."]
+                },
+                "mensaje": "La cuenta solicitada no es válida.",
+            },
+            status=400,
+        )
+
+    hoy = timezone.localdate()
+    inicio_mes = hoy.replace(day=1)
+    fin_mes = hoy.replace(day=monthrange(hoy.year, hoy.month)[1])
+    valor_desde = request.GET.get("fecha_desde", inicio_mes.isoformat())
+    valor_hasta = request.GET.get("fecha_hasta", fin_mes.isoformat())
+    fecha_desde, error_desde = _fecha_periodo(valor_desde, "fecha_desde")
+    fecha_hasta, error_hasta = _fecha_periodo(valor_hasta, "fecha_hasta")
+    errores = {}
+    if error_desde:
+        errores["fecha_desde"] = [error_desde]
+    if error_hasta:
+        errores["fecha_hasta"] = [error_hasta]
+    if errores:
+        return JsonResponse(
+            {"ok": False, "errores": errores, "mensaje": "Revisa el periodo solicitado."},
+            status=400,
+        )
+    if fecha_desde > fecha_hasta:
+        return JsonResponse(
+            {
+                "ok": False,
+                "errores": {
+                    "periodo": ["La fecha desde no puede ser posterior a la fecha hasta."]
+                },
+                "mensaje": "El periodo solicitado no es válido.",
+            },
+            status=400,
+        )
+
+    lineas_confirmadas = ComprobanteLinea.objects.filter(
+        cuenta=cuenta,
+        comprobante__estado=EstadoComprobanteChoices.CONFIRMADO,
+    )
+    saldo_previo = lineas_confirmadas.filter(
+        comprobante__fecha__lt=fecha_desde
+    ).aggregate(total_debe=Sum("debe"), total_haber=Sum("haber"))
+    saldo = (saldo_previo["total_debe"] or Decimal("0.00")) - (
+        saldo_previo["total_haber"] or Decimal("0.00")
+    )
+    if cuenta.naturaleza == NaturalezaCuentaChoices.ACREEDORA:
+        saldo = -saldo
+    saldo_anterior = saldo
+
+    lineas = (
+        lineas_confirmadas.filter(
+            comprobante__fecha__gte=fecha_desde,
+            comprobante__fecha__lte=fecha_hasta,
+        )
+        .select_related("comprobante")
+        .order_by(
+            "comprobante__fecha",
+            "comprobante__correlativo",
+            "comprobante_id",
+            "orden",
+            "id",
+        )
+    )
+    data = []
+    total_debe = Decimal("0.00")
+    total_haber = Decimal("0.00")
+    for linea in lineas:
+        total_debe += linea.debe
+        total_haber += linea.haber
+        movimiento = linea.debe - linea.haber
+        if cuenta.naturaleza == NaturalezaCuentaChoices.ACREEDORA:
+            movimiento = -movimiento
+        saldo += movimiento
+        data.append(
+            {
+                "id": linea.id,
+                "fecha": linea.comprobante.fecha.isoformat(),
+                "comprobante_id": linea.comprobante_id,
+                "comprobante_numero": linea.comprobante.numero,
+                "concepto": linea.comprobante.concepto,
+                "referencia": linea.comprobante.referencia,
+                "descripcion": linea.descripcion,
+                "debe": f"{linea.debe:.2f}",
+                "haber": f"{linea.haber:.2f}",
+                "saldo_acumulado": f"{saldo:.2f}",
+            }
+        )
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "cuenta": {
+                "id": cuenta.id,
+                "codigo": cuenta.codigo,
+                "nombre": cuenta.nombre,
+                "naturaleza": cuenta.naturaleza,
+            },
+            "periodo": {
+                "fecha_desde": fecha_desde.isoformat(),
+                "fecha_hasta": fecha_hasta.isoformat(),
+            },
+            "saldo_anterior": f"{saldo_anterior:.2f}",
+            "data": data,
+            "totales": {
+                "movimientos": len(data),
+                "total_debe": f"{total_debe:.2f}",
+                "total_haber": f"{total_haber:.2f}",
+                "saldo_final": f"{saldo:.2f}",
             },
             "mensaje": "",
         }

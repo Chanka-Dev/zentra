@@ -204,7 +204,7 @@ La disponibilidad debe volver a verificarse antes de ejecutar QA, porque puede c
 
 **Referencia de requisitos:** J-03, RF-20 a RF-25.
 
-**Disponibilidad:** bloqueado en `main`; las rutas del módulo están vacías.
+**Disponibilidad:** APIs JSON del Libro diario y del Libro mayor disponibles; interfaz y exportación PDF pendientes.
 
 ### J07-M4-01 — Consultar libro diario por periodo
 
