@@ -22,7 +22,8 @@ class SecurityHeadersMiddleware:
         response["Referrer-Policy"] = "same-origin"
 
         # El admin de Django utiliza scripts/estilos propios en línea; la app usa CSP estricto.
-        if not request.path.startswith("/admin/") and "Content-Security-Policy" not in response:
+        es_admin = request.path_info.startswith("/admin/")
+        if not es_admin and "Content-Security-Policy" not in response:
             response["Content-Security-Policy"] = self.CSP_POLICY
 
         return response

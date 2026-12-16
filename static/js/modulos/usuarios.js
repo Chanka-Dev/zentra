@@ -9,6 +9,12 @@
 
     const urlDatos = $tablaEl.data("url-datos");
     const urlCrear = $tablaEl.data("url-crear");
+    const urlEditarPlantilla = $tablaEl.data("url-editar-plantilla") || "/usuarios/0/editar/";
+    const urlEstadoPlantilla = $tablaEl.data("url-estado-plantilla") || "/usuarios/0/estado/";
+
+    function construirUrlUsuario(plantilla, id) {
+      return plantilla.replace("/0/", "/" + id + "/");
+    }
     const modalEl = document.getElementById("modal-usuario");
     const modal = new bootstrap.Modal(modalEl);
 
@@ -137,7 +143,7 @@
       if (!window.confirm("¿Seguro que deseas " + accion + " al usuario " + fila.username + "?")) {
         return;
       }
-      window.Contable.enviarJSON("/usuarios/" + fila.id + "/estado/", {}, "POST", {
+      window.Contable.enviarJSON(construirUrlUsuario(urlEstadoPlantilla, fila.id), {}, "POST", {
         boton: this,
       }).done(function (resp) {
         window.Contable.toast("success", resp.mensaje);
@@ -183,7 +189,7 @@
         return;
       }
 
-      const url = editando ? "/usuarios/" + $id.val() + "/editar/" : urlCrear;
+      const url = editando ? construirUrlUsuario(urlEditarPlantilla, $id.val()) : urlCrear;
       const disparador = evento.originalEvent && evento.originalEvent.submitter;
 
       window.Contable.enviarJSON(url, datos, "POST", {
