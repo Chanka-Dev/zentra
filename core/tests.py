@@ -616,3 +616,44 @@ class InformacionEmpresaTests(TestCase):
         self.assertEqual(self.client.get(reverse("empresa_datos")).status_code, 401)
         self.assertEqual(self.client.get(reverse("empresa_info")).status_code, 302)
 
+
+class SubrutaDespliegueTests(TestCase):
+    def test_usuarios_template_expone_plantillas_url_con_subruta(self):
+        from django.urls import get_script_prefix, set_script_prefix
+
+        clave = f"Zentra_{secrets.token_urlsafe(12)}!9"
+        admin = Usuario.objects.create_user(
+            username="subruta_admin",
+            password=clave,
+            rol=Usuario.Rol.ADMIN,
+        )
+        self.client.force_login(admin)
+
+        url_lista = reverse("usuarios_lista")
+        prefijo_anterior = get_script_prefix()
+        set_script_prefix("/contable/")
+        self.addCleanup(set_script_prefix, prefijo_anterior)
+
+        respuesta = self.client.get(url_lista)
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'data-url-editar-plantilla="/contable/usuarios/0/editar/"')
+        self.assertContains(respuesta, 'data-url-estado-plantilla="/contable/usuarios/0/estado/"')
+
+    def test_middleware_csp_respeta_path_info_en_admin_con_script_name(self):
+        from django.http import HttpResponse
+
+        from core.middleware import SecurityHeadersMiddleware
+
+        middleware = SecurityHeadersMiddleware(lambda req: HttpResponse("ok"))
+        request_admin = RequestFactory().get("/contable/admin/")
+        request_admin.path_info = "/admin/"
+        resp_admin = middleware(request_admin)
+        self.assertNotIn("Content-Security-Policy", resp_admin)
+
+        request_app = RequestFactory().get("/contable/cuentas/")
+        request_app.path_info = "/cuentas/"
+        resp_app = middleware(request_app)
+        self.assertIn("Content-Security-Policy", resp_app)
+
+

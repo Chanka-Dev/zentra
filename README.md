@@ -112,6 +112,36 @@ python manage.py makemigrations --check --dry-run
 python manage.py test
 ```
 
+### 4.6 Entorno de demostración con datos de prueba (`P-15`)
+
+Para levantar la demostración completa desde cero con el caso contable J-05 (plan de cuentas base, cliente/proveedor ficticios y 25 comprobantes cuadrados):
+
+```bash
+python manage.py migrate
+python manage.py cargar_datos_contables_prueba
+python manage.py createsuperuser
+```
+
+Si se despliega detrás de Nginx bajo una subruta (por ejemplo `/contable`), configurar en `.env`:
+
+```env
+DEBUG=False
+ALLOWED_HOSTS=181.188.171.38,localhost,127.0.0.1
+FORCE_SCRIPT_NAME=/contable
+USE_X_FORWARDED_HOST=True
+CSRF_TRUSTED_ORIGINS=http://181.188.171.38,http://localhost,http://127.0.0.1
+SESSION_COOKIE_SECURE=False
+CSRF_COOKIE_SECURE=False
+```
+
+Recolectar los archivos estáticos e iniciar el servidor WSGI (`gunicorn config.wsgi:application --bind 127.0.0.1:8010`) junto con la plantilla Nginx de `deploy/nginx-contable.conf`:
+
+```bash
+python manage.py collectstatic --noinput
+```
+
+*(En entornos con HTTPS habilitar `SESSION_COOKIE_SECURE=True` y `CSRF_COOKIE_SECURE=True`.)*
+
 ---
 
 ## 5. Estructura del proyecto
