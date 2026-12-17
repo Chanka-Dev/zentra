@@ -351,6 +351,32 @@ table.table.dataTable.table-hover > tbody > tr:hover > * {
   padding-top: 0.4rem;
 }
 
+#contableSidebar .app-submenu > .nav-link:not(.active):not([aria-current="page"]):not(.app-nav-disabled) {
+  background-color: transparent;
+  color: #CBD5E1 !important;
+}
+
+#contableSidebar .app-submenu > .nav-link:not(.active):not([aria-current="page"]):not(.app-nav-disabled):hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #FFFFFF !important;
+}
+
+#contableSidebar .app-submenu > .app-nav-disabled {
+  background-color: transparent;
+  color: #98A2B3 !important;
+  opacity: 1;
+}
+
+#contableSidebar .app-submenu > .app-nav-disabled:hover {
+  background-color: transparent;
+  color: #98A2B3 !important;
+}
+
+#contableSidebar .app-submenu > .nav-link.active,
+#contableSidebar .app-submenu > .nav-link[aria-current="page"] {
+  font-weight: 600;
+}
+
 #contableSidebar .app-sidebar-footer {
   margin-top: auto;
   padding-top: 1rem;
@@ -434,6 +460,12 @@ main {
 }
 
 .app-main {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.app-layout > .flex-grow-1 {
+  max-width: 100%;
   min-width: 0;
 }
 
@@ -563,4 +595,114 @@ header.navbar :where(a, button):focus-visible {
 #tabla-lineas-comprobante .comprobantes-totales--descuadrados .comprobantes-total-importe,
 #tabla-lineas-comprobante .comprobantes-totales--descuadrados .comprobantes-total-alerta {
   color: #B42318;
+}
+
+.libros-vista .libros-total {
+  border-top: 2px solid #0B0F14;
+}
+
+.libros-vista .libros-tabla > tfoot > tr > :first-child {
+  font-family: var(--z-font-mono, "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+.libros-vista .num-neg {
+  color: #B42318;
+}
+
+.libros-vista .libros-naturaleza {
+  align-items: center;
+  background-color: #F6F8FB;
+  border: 1px solid #E1E6EF;
+  border-radius: 999px;
+  color: #0B0F14;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 0.375rem;
+  height: 24px;
+  padding: 0 10px;
+}
+
+.libros-vista .libros-naturaleza::before {
+  background-color: #2F5BFF;
+  border-radius: 50%;
+  content: "";
+  flex: 0 0 6px;
+  height: 6px;
+}
+
+.libros-vista .libros-alerta {
+  border-left-width: 4px;
+  border-radius: 10px;
+  padding: 12px 16px;
+}
+
+.libros-vista .libros-alerta > .bi {
+  flex: 0 0 20px;
+  font-size: 20px;
+  height: 20px;
+  width: 20px;
+}
+
+.libros-vista .libros-alerta.alert-info {
+  --bs-alert-color: #2F5BFF;
+  --bs-alert-bg: #EEF2FF;
+  --bs-alert-border-color: #C7D4FF;
+  border-left-color: #2F5BFF;
+}
+
+.libros-vista .libros-alerta.alert-danger {
+  --bs-alert-color: #B42318;
+  --bs-alert-bg: #FEF3F2;
+  --bs-alert-border-color: #FECDCA;
+  border-left-color: #B42318;
+}
+
+.libros-vista .libros-totales--descuadrados > * {
+  color: #B42318;
+}
+
+.libros-vista .libros-totales--descuadrados i {
+  color: #B42318;
+}
+
+.libros-vista,
+.libros-vista > *,
+.libros-vista [class*="col-"],
+.libros-vista .card,
+.libros-vista .table-responsive {
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 767.98px) {
+  .libros-vista .row {
+    max-width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+    min-width: 0;
+  }
+
+  .libros-vista .d-flex {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .libros-vista h2,
+  .libros-vista .libros-naturaleza {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .libros-vista h2 {
+    overflow-wrap: anywhere;
+  }
+
+  .libros-vista select,
+  .libros-vista input[type="date"],
+  .libros-vista button[type="submit"] {
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
 }
