@@ -44,6 +44,16 @@ class LibroDiarioApiTests(TestCase):
             activa=True,
             naturaleza=NaturalezaCuentaChoices.ACREEDORA,
         )
+        self.cuenta_otra = PlanCuenta.objects.create(
+            codigo="8.2.01",
+            nombre="Banco libro mayor",
+            tipo_cuenta=TipoCuentaChoices.ACTIVO,
+            subtipo="detalle",
+            nivel=3,
+            acepta_movimientos=True,
+            activa=True,
+            naturaleza=NaturalezaCuentaChoices.DEUDORA,
+        )
         self.client.force_login(self.usuario)
 
     def crear_comprobante(self, fecha, estado, numero):
@@ -75,6 +85,45 @@ class LibroDiarioApiTests(TestCase):
             descripcion="Ingreso",
             debe=Decimal("0.00"),
             haber=Decimal("125.50"),
+        )
+        return comprobante
+
+    def crear_movimiento_mayor(
+        self, fecha, numero, cuenta, debe, haber, estado=EstadoComprobanteChoices.CONFIRMADO
+    ):
+        total = max(debe, haber)
+        comprobante = Comprobante.objects.create(
+            numero=numero,
+            correlativo=int(numero[-5:]),
+            gestion=fecha.year,
+            tipo=TipoComprobanteChoices.INGRESO,
+            fecha=fecha,
+            concepto=f"Concepto {numero}",
+            referencia=f"REF-{numero[-5:]}",
+            estado=estado,
+            total_debe=total,
+            total_haber=total,
+            creado_por=self.usuario,
+            confirmado_por=self.usuario if estado == EstadoComprobanteChoices.CONFIRMADO else None,
+        )
+        contrapartida = (
+            self.cuenta_debe if cuenta == self.cuenta_haber else self.cuenta_haber
+        )
+        ComprobanteLinea.objects.create(
+            comprobante=comprobante,
+            orden=1,
+            cuenta=cuenta,
+            descripcion=f"Movimiento de {cuenta.nombre}",
+            debe=debe,
+            haber=haber,
+        )
+        ComprobanteLinea.objects.create(
+            comprobante=comprobante,
+            orden=2,
+            cuenta=contrapartida,
+            descripcion="Contrapartida",
+            debe=haber,
+            haber=debe,
         )
         return comprobante
 
@@ -142,3 +191,121 @@ class LibroDiarioApiTests(TestCase):
         respuesta = self.client.get(reverse("libros:diario_json"))
 
         self.assertEqual(respuesta.status_code, 401)
+
+    def test_mayor_filtra_cuenta_y_periodo_y_acumula_saldo_anterior(self):
+        self.crear_movimiento_mayor(
+            date(2026, 11, 30),
+            "ING-2026-00001",
+            self.cuenta_debe,
+            Decimal("100.00"),
+            Decimal("0.00"),
+        )
+        self.crear_movimiento_mayor(
+            date(2026, 12, 10),
+            "ING-2026-00002",
+            self.cuenta_debe,
+            Decimal("0.00"),
+            Decimal("20.00"),
+        )
+        self.crear_movimiento_mayor(
+            date(2026, 12, 10),
+            "ING-2026-00003",
+            self.cuenta_debe,
+            Decimal("50.00"),
+            Decimal("0.00"),
+        )
+        self.crear_movimiento_mayor(
+            date(2026, 12, 11),
+            "ING-2026-00004",
+            self.cuenta_otra,
+            Decimal("30.00"),
+            Decimal("0.00"),
+        )
+        self.crear_movimiento_mayor(
+            date(2026, 12, 12),
+            "ING-2026-00005",
+            self.cuenta_debe,
+            Decimal("75.00"),
+            Decimal("0.00"),
+            estado=EstadoComprobanteChoices.BORRADOR,
+        )
+
+        respuesta = self.client.get(
+            reverse("libros:mayor_json"),
+            {
+                "cuenta_id": self.cuenta_debe.id,
+                "fecha_desde": "2026-12-01",
+                "fecha_hasta": "2026-12-31",
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        cuerpo = respuesta.json()
+        self.assertEqual(cuerpo["saldo_anterior"], "100.00")
+        self.assertEqual(
+            [movimiento["saldo_acumulado"] for movimiento in cuerpo["data"]],
+            ["80.00", "130.00"],
+        )
+        self.assertEqual(cuerpo["data"][0]["referencia"], "REF-00002")
+        self.assertEqual(
+            cuerpo["totales"],
+            {
+                "movimientos": 2,
+                "total_debe": "50.00",
+                "total_haber": "20.00",
+                "saldo_final": "130.00",
+            },
+        )
+
+    def test_mayor_calcula_saldo_de_cuenta_acreedora(self):
+        self.crear_movimiento_mayor(
+            date(2026, 12, 10),
+            "ING-2026-00001",
+            self.cuenta_haber,
+            Decimal("0.00"),
+            Decimal("200.00"),
+        )
+        self.crear_movimiento_mayor(
+            date(2026, 12, 11),
+            "ING-2026-00002",
+            self.cuenta_haber,
+            Decimal("30.00"),
+            Decimal("0.00"),
+        )
+
+        respuesta = self.client.get(
+            reverse("libros:mayor_json"),
+            {
+                "cuenta_id": self.cuenta_haber.id,
+                "fecha_desde": "2026-12-01",
+                "fecha_hasta": "2026-12-31",
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(
+            [movimiento["saldo_acumulado"] for movimiento in respuesta.json()["data"]],
+            ["200.00", "170.00"],
+        )
+
+    def test_mayor_rechaza_cuenta_invalida_o_agrupadora(self):
+        cuenta_agrupadora = PlanCuenta.objects.create(
+            codigo="8.1",
+            nombre="Grupo mayor",
+            tipo_cuenta=TipoCuentaChoices.ACTIVO,
+            subtipo="grupo",
+            nivel=2,
+            acepta_movimientos=False,
+            activa=True,
+            naturaleza=NaturalezaCuentaChoices.DEUDORA,
+        )
+
+        for cuenta_id in ("invalido", str(cuenta_agrupadora.id), "999999"):
+            with self.subTest(cuenta_id=cuenta_id):
+                respuesta = self.client.get(
+                    reverse("libros:mayor_json"),
+                    {"cuenta_id": cuenta_id},
+                )
+
+                self.assertEqual(respuesta.status_code, 400)
+                self.assertIn("cuenta_id", respuesta.json()["errores"])
