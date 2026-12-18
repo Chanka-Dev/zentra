@@ -64,23 +64,33 @@
               href="{% url 'empresa_info' %}"
               {% if request.resolver_match.url_name == 'empresa_info' %}aria-current="page"{% endif %}
             >
-              <i class="bi bi-building me-2" aria-hidden="true"></i>Empresa y sucursales
+              <i class="bi bi-building me-2" aria-hidden="true"></i>Empresa
             </a>
-            <span class="nav-link app-nav-disabled" aria-disabled="true">
-              <i class="bi bi-shop me-2" aria-hidden="true"></i>Punto de venta
-            </span>
-            <span class="nav-link app-nav-disabled" aria-disabled="true">
-              <i class="bi bi-box-seam me-2" aria-hidden="true"></i>Inventarios
-            </span>
-            <span class="nav-link app-nav-disabled" aria-disabled="true">
-              <i class="bi bi-cart3 me-2" aria-hidden="true"></i>Compras y proveedores
-            </span>
-            <span class="nav-link app-nav-disabled" aria-disabled="true">
-              <i class="bi bi-receipt me-2" aria-hidden="true"></i>Ventas y clientes
-            </span>
-            <span class="nav-link app-nav-disabled" aria-disabled="true">
-              <i class="bi bi-cash-coin me-2" aria-hidden="true"></i>Cuentas por cobrar/pagar
-            </span>
+          {% endif %}
+          {% if user.is_superuser or user.rol == "admin" or user.rol == "contador" or user.rol == "consulta" %}
+            <button
+              class="nav-link text-white text-start app-nav-toggle{% if request.resolver_match.namespace != 'cartera' %} collapsed{% endif %}"
+              type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#carteraSubmenu"
+              aria-expanded="{% if request.resolver_match.namespace == 'cartera' %}true{% else %}false{% endif %}"
+              aria-controls="carteraSubmenu"
+            >
+              <i class="bi bi-cash-coin me-2" aria-hidden="true"></i>Cartera
+              <i class="bi bi-chevron-down ms-auto app-nav-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="collapse app-submenu{% if request.resolver_match.namespace == 'cartera' %} show{% endif %}" id="carteraSubmenu">
+              <a
+                class="nav-link text-white{% if request.resolver_match.url_name == 'terceros' %} active{% endif %}"
+                href="{% url 'cartera:terceros' %}"
+                {% if request.resolver_match.url_name == 'terceros' %}aria-current="page"{% endif %}
+              >Clientes y proveedores</a>
+              <a
+                class="nav-link text-white{% if request.resolver_match.url_name == 'cuentas' %} active{% endif %}"
+                href="{% url 'cartera:cuentas' %}"
+                {% if request.resolver_match.url_name == 'cuentas' %}aria-current="page"{% endif %}
+              >Cuentas por cobrar/pagar</a>
+            </div>
           {% endif %}
           {% if user.is_superuser or user.rol == "admin" or user.rol == "contador" or user.rol == "consulta" %}
             <button
@@ -143,12 +153,6 @@
             >
               <i class="bi bi-people me-2" aria-hidden="true"></i>Usuarios y permisos
             </a>
-            <span class="nav-link app-nav-disabled" aria-disabled="true">
-              <i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Respaldo y seguridad
-            </span>
-            <span class="nav-link app-nav-disabled" aria-disabled="true">
-              <i class="bi bi-gear me-2" aria-hidden="true"></i>Configuración
-            </span>
           {% endif %}
         </nav>
 
@@ -184,10 +188,9 @@
         </div>
 
         <div class="d-flex align-items-center gap-3 ms-auto app-topbar-actions">
-          <div class="d-flex align-items-center gap-2 app-branch-indicator" aria-label="Sucursal activa">
-            <i class="bi bi-geo-alt" aria-hidden="true"></i>
-            <span class="small text-body-secondary">Sucursal</span>
-            <span class="small fw-semibold text-body">{{ sucursal_activa|default:"Sin sucursal seleccionada" }}</span>
+          <div class="d-flex align-items-center gap-2 app-branch-indicator" aria-label="Empresa activa">
+            <i class="bi bi-building" aria-hidden="true"></i>
+            <span class="small fw-semibold text-body">{{ empresa_nombre|default:"Zentra Contable" }}</span>
           </div>
           <div class="d-flex flex-column text-end app-user-info">
             <span class="small fw-semibold text-body">

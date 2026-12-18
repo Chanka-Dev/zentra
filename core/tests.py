@@ -134,7 +134,9 @@ class AutenticacionYDashboardTests(TestCase):
         respuesta = self.client.get(reverse("dashboard"))
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "Contable")
-        self.assertContains(respuesta, "Punto de venta")
+        self.assertContains(respuesta, "Cartera")
+        self.assertContains(respuesta, "Cuentas por cobrar/pagar")
+        self.assertNotContains(respuesta, "Punto de venta")
         self.assertNotContains(respuesta, "Usuarios y permisos")
 
     def test_menu_filtra_modulos_para_rol_consulta(self):
@@ -171,15 +173,18 @@ class AutenticacionYDashboardTests(TestCase):
                 respuesta = self.client.get(reverse("dashboard"))
 
                 for modulo in (
-                    "Empresa y sucursales",
-                    "Punto de venta",
-                    "Inventarios",
-                    "Compras y proveedores",
-                    "Ventas y clientes",
+                    "Dashboard",
+                    "Empresa",
+                    "Cartera",
+                    "Clientes y proveedores",
                     "Cuentas por cobrar/pagar",
+                    "Contabilidad",
+                    "Plan de cuentas",
+                    "Comprobantes",
+                    "Libro diario",
+                    "Libro mayor",
+                    "Reportes",
                     "Usuarios y permisos",
-                    "Respaldo y seguridad",
-                    "Configuración",
                 ):
                     with self.subTest(modulo=modulo):
                         self.assertContains(respuesta, modulo)
@@ -767,6 +772,8 @@ class IntegracionGeneralPermisosTests(TestCase):
             "dashboard",
             "empresa_info",
             "usuarios_lista",
+            "cartera:terceros",
+            "cartera:cuentas",
             "cuentas:plan_cuentas",
             "comprobantes:lista",
             "libros:diario",
@@ -780,6 +787,8 @@ class IntegracionGeneralPermisosTests(TestCase):
         self.assertNotContains(resp_consulta, reverse("empresa_info"))
         self.assertNotContains(resp_consulta, reverse("usuarios_lista"))
         for url_name in (
+            "cartera:terceros",
+            "cartera:cuentas",
             "cuentas:plan_cuentas",
             "comprobantes:lista",
             "libros:diario",
@@ -790,6 +799,8 @@ class IntegracionGeneralPermisosTests(TestCase):
     def test_rutas_integradas_respetan_roles(self):
         rutas_html_lectura = (
             "dashboard",
+            "cartera:terceros",
+            "cartera:cuentas",
             "cuentas:plan_cuentas",
             "comprobantes:lista",
             "libros:diario",

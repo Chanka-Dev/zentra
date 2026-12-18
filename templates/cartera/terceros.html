@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Clientes y proveedores – Contable{% endblock %}
+{% block page_title %}Clientes y proveedores{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Clientes y proveedores</h1>
+    <p class="text-muted small mb-0">Directorio de terceros para operaciones de cartera.</p>
+  </div>
+</div>
+
+<ul class="nav nav-tabs mb-3" id="tercerosTabs" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button
+      class="nav-link active"
+      id="tab-clientes"
+      data-bs-toggle="tab"
+      data-bs-target="#panel-clientes"
+      type="button"
+      role="tab"
+      aria-controls="panel-clientes"
+      aria-selected="true"
+    >
+      <i class="bi bi-people me-1" aria-hidden="true"></i>Clientes
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button
+      class="nav-link"
+      id="tab-proveedores"
+      data-bs-toggle="tab"
+      data-bs-target="#panel-proveedores"
+      type="button"
+      role="tab"
+      aria-controls="panel-proveedores"
+      aria-selected="false"
+    >
+      <i class="bi bi-truck me-1" aria-hidden="true"></i>Proveedores
+    </button>
+  </li>
+</ul>
+
+<div class="tab-content" id="tercerosConfig" data-puede-escribir="{% if puede_escribir %}1{% else %}0{% endif %}">
+  <div class="tab-pane fade show active" id="panel-clientes" role="tabpanel" aria-labelledby="tab-clientes">
+    <div class="card shadow-sm border-0">
+      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-semibold">Listado de clientes</span>
+        {% if puede_escribir %}
+        <button type="button" id="btn-nuevo-cliente" class="btn btn-primary btn-sm">
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo cliente
+        </button>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table
+            id="tabla-clientes"
+            class="table table-hover align-middle w-100"
+            data-url-datos="{% url 'cartera:clientes_datatable' %}"
+            data-url-crear="{% url 'cartera:cliente_crear' %}"
+            data-url-editar-plantilla="{% url 'cartera:cliente_editar' 0 %}"
+            data-url-estado-plantilla="{% url 'cartera:cliente_estado' 0 %}"
+          >
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Nombre / Razón social</th>
+                <th>Tipo</th>
+                <th>NIT / CI</th>
+                <th>Teléfono</th>
+                <th>Ciudad</th>
+                <th>Estado</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-pane fade" id="panel-proveedores" role="tabpanel" aria-labelledby="tab-proveedores">
+    <div class="card shadow-sm border-0">
+      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-semibold">Listado de proveedores</span>
+        {% if puede_escribir %}
+        <button type="button" id="btn-nuevo-proveedor" class="btn btn-primary btn-sm">
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo proveedor
+        </button>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table
+            id="tabla-proveedores"
+            class="table table-hover align-middle w-100"
+            data-url-datos="{% url 'cartera:proveedores_datatable' %}"
+            data-url-crear="{% url 'cartera:proveedor_crear' %}"
+            data-url-editar-plantilla="{% url 'cartera:proveedor_editar' 0 %}"
+            data-url-estado-plantilla="{% url 'cartera:proveedor_estado' 0 %}"
+          >
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Nombre / Razón social</th>
+                <th>NIT / CI</th>
+                <th>Teléfono</th>
+                <th>Ciudad</th>
+                <th>Estado</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modal-tercero" tabindex="-1" aria-labelledby="modal-tercero-titulo" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form id="form-tercero" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title h5 mb-0" id="modal-tercero-titulo">Nuevo registro</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="tercero-entidad" value="cliente">
+          <input type="hidden" id="tercero-id" value="">
+
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label for="tercero-codigo" class="form-label">Código</label>
+              <input type="text" id="tercero-codigo" name="codigo" class="form-control" maxlength="30" required>
+              <div class="invalid-feedback" data-error-for="codigo"></div>
+            </div>
+            <div class="col-md-8">
+              <label for="tercero-nombre" class="form-label">Nombre / Razón social</label>
+              <input type="text" id="tercero-nombre" name="nombre" class="form-control" maxlength="180" required>
+              <div class="invalid-feedback" data-error-for="nombre"></div>
+            </div>
+
+            <div class="col-md-4" id="grupo-tercero-tipo">
+              <label for="tercero-tipo" class="form-label">Tipo</label>
+              <select id="tercero-tipo" name="tipo" class="form-select">
+                {% for valor, etiqueta in tipos_cliente %}
+                  <option value="{{ valor }}">{{ etiqueta }}</option>
+                {% endfor %}
+              </select>
+              <div class="invalid-feedback" data-error-for="tipo"></div>
+            </div>
+            <div class="col-md-4">
+              <label for="tercero-nit" class="form-label">NIT</label>
+              <input type="text" id="tercero-nit" name="nit" class="form-control" maxlength="20">
+              <div class="invalid-feedback" data-error-for="nit"></div>
+            </div>
+            <div class="col-md-4">
+              <label for="tercero-ci" class="form-label">CI</label>
+              <input type="text" id="tercero-ci" name="ci" class="form-control" maxlength="30">
+              <div class="invalid-feedback" data-error-for="ci"></div>
+            </div>
+
+            <div class="col-md-4">
+              <label for="tercero-telefono" class="form-label">Teléfono</label>
+              <input type="text" id="tercero-telefono" name="telefono" class="form-control" maxlength="32">
+              <div class="invalid-feedback" data-error-for="telefono"></div>
+            </div>
+            <div class="col-md-4">
+              <label for="tercero-email" class="form-label">Correo electrónico</label>
+              <input type="email" id="tercero-email" name="email" class="form-control" maxlength="254">
+              <div class="invalid-feedback" data-error-for="email"></div>
+            </div>
+            <div class="col-md-4">
+              <label for="tercero-ciudad" class="form-label">Ciudad</label>
+              <input type="text" id="tercero-ciudad" name="ciudad" class="form-control" maxlength="100">
+              <div class="invalid-feedback" data-error-for="ciudad"></div>
+            </div>
+
+            <div class="col-md-8">
+              <label for="tercero-direccion" class="form-label">Dirección</label>
+              <input type="text" id="tercero-direccion" name="direccion" class="form-control">
+              <div class="invalid-feedback" data-error-for="direccion"></div>
+            </div>
+            <div class="col-md-4">
+              <label for="tercero-pais" class="form-label">País</label>
+              <input type="text" id="tercero-pais" name="pais" class="form-control" maxlength="100" value="Bolivia">
+              <div class="invalid-feedback" data-error-for="pais"></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" id="btn-guardar-tercero" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modulos/terceros.js' %}"></script>
+{% endblock %}
