@@ -1,3 +1,4 @@
+import re
 import secrets
 from datetime import date
 from decimal import Decimal
@@ -15,6 +16,58 @@ from comprobantes.models import (
 from cuentas.models import NaturalezaCuentaChoices, PlanCuenta, TipoCuentaChoices
 
 Usuario = get_user_model()
+
+
+class LibroPaginasViewTests(TestCase):
+    paginas = ("libros:diario", "libros:mayor")
+
+    def test_anonimos_son_redirigidos_al_login_en_ambas_paginas(self):
+        for ruta_pagina in self.paginas:
+            with self.subTest(pagina=ruta_pagina):
+                url = reverse(ruta_pagina)
+
+                respuesta = self.client.get(url)
+
+                self.assertRedirects(
+                    respuesta,
+                    f"{reverse('login')}?next={url}",
+                    fetch_redirect_response=False,
+                )
+
+    def test_roles_de_lectura_y_superusuario_pueden_ver_ambas_paginas(self):
+        for rol in (
+            Usuario.Rol.ADMIN,
+            Usuario.Rol.CONTADOR,
+            Usuario.Rol.CONSULTA,
+        ):
+            usuario = Usuario.objects.create_user(
+                username=f"libros_{rol}",
+                rol=rol,
+            )
+            self.client.force_login(usuario)
+            for ruta_pagina in self.paginas:
+                with self.subTest(rol=rol, pagina=ruta_pagina):
+                    self.assertEqual(self.client.get(reverse(ruta_pagina)).status_code, 200)
+
+        superusuario = Usuario.objects.create_superuser(
+            username="libros_superusuario",
+            password=secrets.token_urlsafe(16),
+        )
+        self.client.force_login(superusuario)
+        for ruta_pagina in self.paginas:
+            with self.subTest(rol="superusuario", pagina=ruta_pagina):
+                self.assertEqual(self.client.get(reverse(ruta_pagina)).status_code, 200)
+
+    def test_rol_no_permitido_recibe_403_en_ambas_paginas(self):
+        usuario = Usuario.objects.create_user(
+            username="libros_sin_permiso",
+            rol="sin_permiso",
+        )
+        self.client.force_login(usuario)
+
+        for ruta_pagina in self.paginas:
+            with self.subTest(pagina=ruta_pagina):
+                self.assertEqual(self.client.get(reverse(ruta_pagina)).status_code, 403)
 
 
 class LibroDiarioApiTests(TestCase):
@@ -55,6 +108,64 @@ class LibroDiarioApiTests(TestCase):
             naturaleza=NaturalezaCuentaChoices.DEUDORA,
         )
         self.client.force_login(self.usuario)
+
+    def test_paginas_libros_exponen_urls_de_datos(self):
+        paginas = (
+            ("libros:diario", "libro-diario", "libros:diario_json"),
+            ("libros:mayor", "libro-mayor", "libros:mayor_json"),
+        )
+
+        for ruta_pagina, id_contenedor, ruta_datos in paginas:
+            with self.subTest(pagina=ruta_pagina):
+                respuesta = self.client.get(reverse(ruta_pagina))
+                contenido = respuesta.content.decode()
+
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertContains(
+                    respuesta,
+                    f'id="{id_contenedor}"',
+                )
+                self.assertContains(respuesta, f'data-url-datos="{reverse(ruta_datos)}"')
+                if ruta_pagina == "libros:mayor":
+                    self.assertContains(
+                        respuesta,
+                        f'data-url-cuentas="{reverse("comprobantes:cuentas_json")}"',
+                    )
+                self.assertIn("script-src 'self'", respuesta["Content-Security-Policy"])
+                self.assertIn("style-src 'self'", respuesta["Content-Security-Policy"])
+                self.assertRegex(
+                    contenido,
+                    rf'<a\s+class="nav-link text-white active"\s+'
+                    rf'href="{re.escape(reverse(ruta_pagina))}"\s+'
+                    r'aria-current="page"\s*>',
+                )
+                boton_contabilidad = re.search(
+                    r'<button\b(?=[^>]*data-bs-target="#contabilidadSubmenu")([^>]*)>',
+                    contenido,
+                )
+                self.assertIsNotNone(boton_contabilidad)
+                atributos_boton = boton_contabilidad.group(1)
+                self.assertIn('aria-expanded="true"', atributos_boton)
+                clases_boton = re.search(r'\bclass="([^"]*)"', atributos_boton)
+                self.assertIsNotNone(clases_boton)
+                self.assertNotIn("collapsed", clases_boton.group(1).split())
+                self.assertRegex(
+                    contenido,
+                    r'<div class="collapse app-submenu show" id="contabilidadSubmenu">',
+                )
+                for atributos, contenido_script in re.findall(
+                    r"<script\b([^>]*)>([\s\S]*?)</script\s*>",
+                    contenido,
+                    re.IGNORECASE,
+                ):
+                    with self.subTest(pagina=ruta_pagina, script=atributos):
+                        self.assertRegex(atributos, r"\bsrc\s*=")
+                        self.assertEqual(contenido_script.strip(), "")
+                self.assertNotRegex(
+                    contenido,
+                    r"<style\b[^>]*>[\s\S]*?</style\s*>"
+                    r"|\sstyle\s*=",
+                )
 
     def crear_comprobante(self, fecha, estado, numero):
         comprobante = Comprobante.objects.create(
@@ -191,6 +302,17 @@ class LibroDiarioApiTests(TestCase):
         respuesta = self.client.get(reverse("libros:diario_json"))
 
         self.assertEqual(respuesta.status_code, 401)
+
+    def test_rol_no_permitido_recibe_403_en_ambas_apis(self):
+        usuario = Usuario.objects.create_user(
+            username="libros_api_sin_permiso",
+            rol="sin_permiso",
+        )
+        self.client.force_login(usuario)
+
+        for ruta_api in ("libros:diario_json", "libros:mayor_json"):
+            with self.subTest(api=ruta_api):
+                self.assertEqual(self.client.get(reverse(ruta_api)).status_code, 403)
 
     def test_mayor_filtra_cuenta_y_periodo_y_acumula_saldo_anterior(self):
         self.crear_movimiento_mayor(
