@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Cuentas por cobrar y pagar – Contable{% endblock %}
+{% block page_title %}Cuentas por cobrar y pagar{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Cuentas por cobrar y pagar</h1>
+    <p class="text-muted small mb-0">Control de emisiones, vencimientos, cobros, pagos y saldos pendientes.</p>
+  </div>
+  {% if puede_escribir %}
+  <button type="button" id="btn-nueva-cuenta" class="btn btn-primary">
+    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nueva cuenta
+  </button>
+  {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-muted small">Por cobrar pendiente</div>
+        <div class="h4 fw-bold mb-0 text-primary" id="kpi-por-cobrar">Bs 0,00</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-muted small">Por pagar pendiente</div>
+        <div class="h4 fw-bold mb-0 text-danger" id="kpi-por-pagar">Bs 0,00</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-muted small">Cuentas vencidas</div>
+        <div class="h4 fw-bold mb-0 text-warning" id="kpi-vencidas">0</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-muted small">Cobros y pagos registrados</div>
+        <div class="h4 fw-bold mb-0 text-success" id="kpi-movilizado">Bs 0,00</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-3">
+  <div class="card-body py-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label for="filtro-tipo-cartera" class="form-label small mb-1">Tipo</label>
+        <select id="filtro-tipo-cartera" class="form-select form-select-sm">
+          <option value="">Todos</option>
+          {% for valor, etiqueta in tipos_cartera %}
+            <option value="{{ valor }}">{{ etiqueta }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label for="filtro-estado-cartera" class="form-label small mb-1">Estado</label>
+        <select id="filtro-estado-cartera" class="form-select form-select-sm">
+          <option value="">Todos</option>
+          {% for valor, etiqueta in estados_cartera %}
+            <option value="{{ valor }}">{{ etiqueta }}</option>
+          {% endfor %}
+          <option value="vencida">Vencida</option>
+        </select>
+      </div>
+      <div class="col-md-4 text-md-end">
+        <button type="button" id="btn-limpiar-filtros-cartera" class="btn btn-outline-secondary btn-sm">
+          Limpiar filtros
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table
+        id="tabla-cartera"
+        class="table table-hover align-middle w-100"
+        data-puede-escribir="{% if puede_escribir %}1{% else %}0{% endif %}"
+        data-hoy="{{ hoy_iso }}"
+        data-url-datos="{% url 'cartera:cuentas_datatable' %}"
+        data-url-crear="{% url 'cartera:cuenta_crear' %}"
+        data-url-opciones="{% url 'cartera:terceros_opciones' %}"
+        data-url-detalle-plantilla="{% url 'cartera:cuenta_detalle' 0 %}"
+        data-url-movimiento-plantilla="{% url 'cartera:cuenta_registrar_movimiento' 0 %}"
+        data-url-anular-plantilla="{% url 'cartera:cuenta_anular' 0 %}"
+      >
+        <thead>
+          <tr>
+            <th>Documento</th>
+            <th>Tipo</th>
+            <th>Cliente / Proveedor</th>
+            <th>Vencimiento</th>
+            <th class="text-end">Total</th>
+            <th class="text-end">Saldo</th>
+            <th>Estado</th>
+            <th class="text-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modal-cuenta" tabindex="-1" aria-labelledby="modal-cuenta-titulo" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form id="form-cuenta" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title h5 mb-0" id="modal-cuenta-titulo">Nueva cuenta de cartera</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label for="cuenta-tipo" class="form-label">Tipo</label>
+              <select id="cuenta-tipo" name="tipo" class="form-select" required>
+                {% for valor, etiqueta in tipos_cartera %}
+                  <option value="{{ valor }}">{{ etiqueta }}</option>
+                {% endfor %}
+              </select>
+              <div class="invalid-feedback" data-error-for="tipo"></div>
+            </div>
+            <div class="col-md-7">
+              <label for="cuenta-numero-documento" class="form-label">Número de documento</label>
+              <input type="text" id="cuenta-numero-documento" name="numero_documento" class="form-control" maxlength="40" required>
+              <div class="invalid-feedback" data-error-for="numero_documento"></div>
+            </div>
+
+            <div class="col-md-12" id="grupo-select-cliente">
+              <label for="cuenta-cliente-id" class="form-label">Cliente</label>
+              <select id="cuenta-cliente-id" name="cliente_id" class="form-select">
+                <option value="">Selecciona un cliente...</option>
+              </select>
+              <div class="invalid-feedback" data-error-for="cliente_id"></div>
+            </div>
+
+            <div class="col-md-12 d-none" id="grupo-select-proveedor">
+              <label for="cuenta-proveedor-id" class="form-label">Proveedor</label>
+              <select id="cuenta-proveedor-id" name="proveedor_id" class="form-select">
+                <option value="">Selecciona un proveedor...</option>
+              </select>
+              <div class="invalid-feedback" data-error-for="proveedor_id"></div>
+            </div>
+
+            <div class="col-md-4">
+              <label for="cuenta-fecha-emision" class="form-label">Fecha emisión</label>
+              <input type="date" id="cuenta-fecha-emision" name="fecha_emision" class="form-control" value="{{ hoy_iso }}" required>
+              <div class="invalid-feedback" data-error-for="fecha_emision"></div>
+            </div>
+            <div class="col-md-4">
+              <label for="cuenta-fecha-vencimiento" class="form-label">Fecha vencimiento</label>
+              <input type="date" id="cuenta-fecha-vencimiento" name="fecha_vencimiento" class="form-control" value="{{ hoy_iso }}" required>
+              <div class="invalid-feedback" data-error-for="fecha_vencimiento"></div>
+            </div>
+            <div class="col-md-4">
+              <label for="cuenta-monto-total" class="form-label">Monto total (Bs)</label>
+              <input type="number" step="0.01" min="0.01" id="cuenta-monto-total" name="monto_total" class="form-control" required>
+              <div class="invalid-feedback" data-error-for="monto_total"></div>
+            </div>
+
+            <div class="col-12">
+              <label for="cuenta-descripcion" class="form-label">Descripción</label>
+              <input type="text" id="cuenta-descripcion" name="descripcion" class="form-control" maxlength="255" required>
+              <div class="invalid-feedback" data-error-for="descripcion"></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" id="btn-guardar-cuenta" class="btn btn-primary">Guardar cuenta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modal-movimiento" tabindex="-1" aria-labelledby="modal-movimiento-titulo" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="form-movimiento" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title h5 mb-0" id="modal-movimiento-titulo">Registrar cobro / pago</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="mov-cuenta-id" value="">
+          <div class="alert alert-light border small mb-3" id="mov-resumen-cuenta"></div>
+          <div class="mb-3">
+            <label for="mov-fecha" class="form-label">Fecha</label>
+            <input type="date" id="mov-fecha" name="fecha" class="form-control" value="{{ hoy_iso }}" required>
+            <div class="invalid-feedback" data-error-for="fecha"></div>
+          </div>
+          <div class="mb-3">
+            <label for="mov-monto" class="form-label">Monto (Bs)</label>
+            <input type="number" step="0.01" min="0.01" id="mov-monto" name="monto" class="form-control" required>
+            <div class="invalid-feedback" data-error-for="monto"></div>
+          </div>
+          <div class="mb-3">
+            <label for="mov-metodo" class="form-label">Método de pago</label>
+            <select id="mov-metodo" name="metodo_pago" class="form-select">
+              {% for valor, etiqueta in metodos_pago %}
+                <option value="{{ valor }}">{{ etiqueta }}</option>
+              {% endfor %}
+            </select>
+            <div class="invalid-feedback" data-error-for="metodo_pago"></div>
+          </div>
+          <div class="mb-3">
+            <label for="mov-referencia" class="form-label">Referencia</label>
+            <input type="text" id="mov-referencia" name="referencia" class="form-control" maxlength="80">
+            <div class="invalid-feedback" data-error-for="referencia"></div>
+          </div>
+          <div class="mb-0">
+            <label for="mov-observacion" class="form-label">Observación</label>
+            <input type="text" id="mov-observacion" name="observacion" class="form-control" maxlength="255">
+            <div class="invalid-feedback" data-error-for="observacion"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" id="btn-guardar-movimiento" class="btn btn-success">Registrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modal-detalle-cuenta" tabindex="-1" aria-labelledby="modal-detalle-titulo" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5 mb-0" id="modal-detalle-titulo">Detalle de cuenta</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div id="detalle-cuenta-resumen" class="mb-3"></div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Método</th>
+                <th>Referencia</th>
+                <th>Registrado por</th>
+                <th class="text-end">Monto</th>
+              </tr>
+            </thead>
+            <tbody id="detalle-cuenta-movimientos"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modulos/cartera.js' %}"></script>
+{% endblock %}
