@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load static %}
+{# 500.html: se renderiza sin request ni context processors (ver core.views.server_error). #}
+
+{% block title %}Error del servidor · Zentra Contable{% endblock %}
+{% block body_class %}bg-ink surface-dark{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/zentra-pages.css' %}">
+{% endblock %}
+
+{% block layout %}
+<div class="error-page">
+
+  <header class="error-page__header">
+    <div class="brand-lockup">
+      <img src="{% static 'img/zentra-symbol.png' %}" alt="Zentra" width="44" height="44">
+      <div>
+        <p class="brand-lockup__name">Zentra Contable</p>
+        <p class="brand-lockup__by">Desarrollado por Zentra</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="error-page__main">
+    <svg class="error-page__art" viewBox="0 0 360 120" width="360" height="120" fill="none" aria-hidden="true" focusable="false">
+      <path d="M0 84 C50 84 70 34 120 34 C140 34 154 44 164 56" stroke="#2F5BFF" stroke-width="8" stroke-linecap="round"/>
+      <path d="M214 80 C240 94 268 86 286 64" stroke="rgba(47,91,255,0.45)" stroke-width="8" stroke-linecap="round"/>
+      <path d="M180 36 L188 26" stroke="#F97066" stroke-width="3" stroke-linecap="round"/>
+      <path d="M192 52 L204 49" stroke="#F97066" stroke-width="3" stroke-linecap="round"/>
+      <path d="M178 76 L184 86" stroke="#F97066" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="316" cy="56" r="24" stroke="rgba(249,112,102,0.5)" stroke-width="2"/>
+      <circle cx="316" cy="56" r="8" fill="#F97066"/>
+    </svg>
+
+    <p class="error-code">500</p>
+    <h1>Algo salió mal de nuestro lado</h1>
+    <p class="error-page__text">No pudimos procesar tu solicitud. Si estabas guardando un comprobante, revisa en el libro diario que se haya registrado antes de volver a intentarlo.</p>
+
+    {% if request_path or ahora %}
+    <div class="error-meta">
+      {% if request_path %}
+      <div class="error-meta__item">
+        <span class="z-label">Ruta</span>
+        <code>{{ request_path }}</code>
+      </div>
+      {% endif %}
+      {% if ahora %}
+      <div class="error-meta__item">
+        <span class="z-label">Hora</span>
+        <code>{{ ahora|date:"d/m/Y H:i" }}</code>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="error-actions">
+      <button type="button" class="btn btn-accent btn-lg" data-reload>
+        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
+      </button>
+      <a class="btn btn-outline-primary btn-lg" href="{% url 'dashboard' %}">Volver al dashboard</a>
+    </div>
+
+    <p class="error-page__note">Si el problema continúa, avisa al equipo de soporte de Zentra.</p>
+  </main>
+
+  <footer class="error-page__footer">
+    <span>© Zentra · Versión 1.0</span>
+    <span>Soporte: Zentra Bolivia</span>
+  </footer>
+
+</div>
+{% endblock layout %}
+
+{% block extra_js %}
+<script src="{% static 'js/errores.js' %}"></script>
+{% endblock %}

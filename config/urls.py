@@ -10,3 +10,5 @@ urlpatterns = [
     path("cartera/", include(("cartera.urls", "cartera"), namespace="cartera")),
     path("reportes/", include(("reportes.urls", "reportes"), namespace="reportes")),
 ]
+
+handler500 = "core.views.server_error"

@@ -7,13 +7,15 @@
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{% block title %}Contable – Sistema contable{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
   <link rel="stylesheet" href="{% static 'css/zentra-theme.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/datatables/dataTables.bootstrap5.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/contable.css' %}">
   {% block extra_css %}{% endblock %}
 </head>
-<body class="bg-light min-vh-100" data-dt-lang="{% static 'vendor/datatables/es-ES.json' %}">
+<body class="{% block body_class %}bg-light min-vh-100{% endblock %}" data-dt-lang="{% static 'vendor/datatables/es-ES.json' %}">
+  {% block layout %}
   <div class="{% if user.is_authenticated %}d-flex app-layout{% else %}container{% endif %} min-vh-100">
     {% if user.is_authenticated %}
     <aside
@@ -219,6 +221,7 @@
       </main>
     </div>
   </div>
+  {% endblock layout %}
 
   <script src="{% static 'vendor/jquery/jquery-3.7.1.min.js' %}"></script>
   <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>

@@ -3,7 +3,7 @@ import secrets
 
 from django.contrib.auth import get_user_model
 from django.template.loader import render_to_string
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from core.datatables import respuesta_datatable
@@ -657,3 +657,82 @@ class SubrutaDespliegueTests(TestCase):
         self.assertIn("Content-Security-Policy", resp_app)
 
 
+class PaginasPublicasTests(TestCase):
+    """Login, 404 y 500 (C-05): render, mensajes y compatibilidad con la CSP."""
+
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user(
+            username="ceci", password="Clave-segura-123"
+        )
+
+    def _sin_recursos_externos(self, html):
+        self.assertNotIn("onclick=", html)
+        self.assertNotIn(" style=", html)
+        self.assertNotIn("https://", html)
+        self.assertNotIn("http://", html)
+
+    def test_login_renderiza_y_cumple_csp(self):
+        resp = self.client.get(reverse("login"))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode()
+        self.assertIn('id="form-login"', html)
+        self.assertIn('id="error-username"', html)
+        self.assertIn('id="error-password"', html)
+        self._sin_recursos_externos(html)
+
+    def test_login_incorrecto_muestra_alerta(self):
+        resp = self.client.post(reverse("login"), {"username": "ceci", "password": "mala"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "El usuario o la contraseña son incorrectos")
+        self.assertContains(resp, "is-invalid")
+        self.assertNotContains(resp, "mala")
+
+    def test_login_correcto_redirige(self):
+        resp = self.client.post(
+            reverse("login"), {"username": "ceci", "password": "Clave-segura-123"}
+        )
+        self.assertRedirects(resp, reverse("dashboard"), fetch_redirect_response=False)
+
+    def test_404_personalizado(self):
+        resp = self.client.get("/no-existe-xyz/")
+        self.assertEqual(resp.status_code, 404)
+        html = resp.content.decode()
+        self.assertIn("Página no encontrada", html)
+        self.assertIn("data-history-back", html)
+        self._sin_recursos_externos(html)
+
+    def test_500_personalizado(self):
+        from django.test import RequestFactory
+
+        from .views import server_error
+
+        resp = server_error(RequestFactory().get("/falla/"))
+        self.assertEqual(resp.status_code, 500)
+        html = resp.content.decode()
+        self.assertIn("Algo salió mal", html)
+        self.assertIn("data-reload", html)
+        self._sin_recursos_externos(html)
+
+
+@override_settings(DEBUG=True)
+class PaginasErrorEnDebugTests(TestCase):
+    def test_404_propio_con_debug(self):
+        resp = self.client.get("/ruta-que-no-existe/")
+        self.assertEqual(resp.status_code, 404)
+        self.assertContains(resp, "Página no encontrada", status_code=404)
+        self.assertNotContains(resp, "Django tried these URL patterns", status_code=404)
+
+
+class ErroresConSubrutaTests(TestCase):
+    def test_enlaces_de_404_y_500_respetan_subruta(self):
+        from django.test import RequestFactory
+        from django.urls import get_script_prefix, set_script_prefix
+
+        from core.views import server_error
+
+        anterior = get_script_prefix()
+        set_script_prefix("/contable/")
+        self.addCleanup(set_script_prefix, anterior)
+        html = server_error(RequestFactory().get("/x/")).content.decode()
+        self.assertIn('href="/contable/"', html)
+        self.assertNotIn('href="/"', html)
