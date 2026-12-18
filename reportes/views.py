@@ -3,14 +3,20 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.contrib.auth import get_user_model
-from django.db.models import Sum
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import TruncMonth
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
-from comprobantes.models import ComprobanteLinea, EstadoComprobanteChoices
+from comprobantes.models import (
+    Comprobante,
+    ComprobanteLinea,
+    EstadoComprobanteChoices,
+    TipoComprobanteChoices,
+)
 from core.mixins import rol_requerido
-from cuentas.models import NaturalezaCuentaChoices, TipoCuentaChoices
+from cuentas.models import NaturalezaCuentaChoices, PlanCuenta, TipoCuentaChoices
 
 Usuario = get_user_model()
 ROLES_LECTURA = (Usuario.Rol.ADMIN, Usuario.Rol.CONTADOR, Usuario.Rol.CONSULTA)
@@ -53,6 +59,20 @@ def _error_periodo(fecha_desde, error_desde, fecha_hasta, error_hasta):
     return None
 
 
+def _rango_fechas_mes(request):
+    hoy = timezone.localdate()
+    inicio_mes = hoy.replace(day=1)
+    fin_mes = hoy.replace(day=monthrange(hoy.year, hoy.month)[1])
+    valor_desde = request.GET.get("fecha_desde", inicio_mes.isoformat())
+    valor_hasta = request.GET.get("fecha_hasta", fin_mes.isoformat())
+    fecha_desde, error_desde = _fecha_periodo(valor_desde, "fecha_desde")
+    fecha_hasta, error_hasta = _fecha_periodo(valor_hasta, "fecha_hasta")
+    respuesta_error = _error_periodo(
+        fecha_desde, error_desde, fecha_hasta, error_hasta
+    )
+    return fecha_desde, fecha_hasta, respuesta_error
+
+
 def _resumen_cuentas(fecha_hasta, fecha_desde=None):
     lineas = ComprobanteLinea.objects.filter(
         comprobante__estado=EstadoComprobanteChoices.CONFIRMADO,
@@ -69,7 +89,11 @@ def _resumen_cuentas(fecha_hasta, fecha_desde=None):
             "cuenta__tipo_cuenta",
             "cuenta__naturaleza",
         )
-        .annotate(total_debe=Sum("debe"), total_haber=Sum("haber"))
+        .annotate(
+            movimientos=Count("id"),
+            total_debe=Sum("debe"),
+            total_haber=Sum("haber"),
+        )
         .order_by("cuenta__codigo")
     )
 
@@ -161,16 +185,7 @@ def balance_general_json(request):
 @require_GET
 @rol_requerido(*ROLES_LECTURA)
 def estado_resultados_json(request):
-    hoy = timezone.localdate()
-    inicio_mes = hoy.replace(day=1)
-    fin_mes = hoy.replace(day=monthrange(hoy.year, hoy.month)[1])
-    valor_desde = request.GET.get("fecha_desde", inicio_mes.isoformat())
-    valor_hasta = request.GET.get("fecha_hasta", fin_mes.isoformat())
-    fecha_desde, error_desde = _fecha_periodo(valor_desde, "fecha_desde")
-    fecha_hasta, error_hasta = _fecha_periodo(valor_hasta, "fecha_hasta")
-    respuesta_error = _error_periodo(
-        fecha_desde, error_desde, fecha_hasta, error_hasta
-    )
+    fecha_desde, fecha_hasta, respuesta_error = _rango_fechas_mes(request)
     if respuesta_error:
         return respuesta_error
 
@@ -199,6 +214,318 @@ def estado_resultados_json(request):
             "utilidad_antes_impuestos": f"{utilidad_antes_impuestos:.2f}",
             "iue": f"{iue:.2f}",
             "utilidad_neta": f"{utilidad_neta:.2f}",
+            "mensaje": "",
+        }
+    )
+
+
+@require_GET
+@rol_requerido(*ROLES_LECTURA)
+def reporte_comprobantes_json(request):
+    fecha_desde, fecha_hasta, respuesta_error = _rango_fechas_mes(request)
+    if respuesta_error:
+        return respuesta_error
+
+    tipo = request.GET.get("tipo", "").strip()
+    estado = request.GET.get("estado", "").strip()
+    busqueda = request.GET.get("q", "").strip()
+
+    errores = {}
+    if tipo and tipo not in TipoComprobanteChoices.values:
+        errores["tipo"] = ["El tipo de comprobante indicado no es válido."]
+    if estado and estado not in EstadoComprobanteChoices.values:
+        errores["estado"] = ["El estado de comprobante indicado no es válido."]
+    if errores:
+        return JsonResponse(
+            {"ok": False, "errores": errores, "mensaje": "Revisa los filtros indicados."},
+            status=400,
+        )
+
+    queryset = Comprobante.objects.filter(
+        fecha__gte=fecha_desde,
+        fecha__lte=fecha_hasta,
+    ).order_by("fecha", "id")
+
+    if tipo:
+        queryset = queryset.filter(tipo=tipo)
+    if estado:
+        queryset = queryset.filter(estado=estado)
+    if busqueda:
+        queryset = queryset.filter(
+            Q(numero__icontains=busqueda)
+            | Q(concepto__icontains=busqueda)
+            | Q(referencia__icontains=busqueda)
+        )
+
+    filas = []
+    total_debe = CERO
+    total_haber = CERO
+    conteos_estado = {
+        EstadoComprobanteChoices.CONFIRMADO: 0,
+        EstadoComprobanteChoices.BORRADOR: 0,
+        EstadoComprobanteChoices.ANULADO: 0,
+    }
+
+    for comp in queryset:
+        filas.append(
+            {
+                "id": comp.id,
+                "numero": comp.numero,
+                "fecha": comp.fecha.isoformat(),
+                "tipo": comp.tipo,
+                "tipo_display": comp.get_tipo_display(),
+                "concepto": comp.concepto,
+                "referencia": comp.referencia,
+                "estado": comp.estado,
+                "estado_display": comp.get_estado_display(),
+                "total_debe": f"{comp.total_debe:.2f}",
+                "total_haber": f"{comp.total_haber:.2f}",
+            }
+        )
+        total_debe += comp.total_debe
+        total_haber += comp.total_haber
+        if comp.estado in conteos_estado:
+            conteos_estado[comp.estado] += 1
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "periodo": {
+                "fecha_desde": fecha_desde.isoformat(),
+                "fecha_hasta": fecha_hasta.isoformat(),
+            },
+            "filtros": {"tipo": tipo, "estado": estado, "q": busqueda},
+            "data": filas,
+            "totales": {
+                "comprobantes": len(filas),
+                "confirmados": conteos_estado[EstadoComprobanteChoices.CONFIRMADO],
+                "borradores": conteos_estado[EstadoComprobanteChoices.BORRADOR],
+                "anulados": conteos_estado[EstadoComprobanteChoices.ANULADO],
+                "total_debe": f"{total_debe:.2f}",
+                "total_haber": f"{total_haber:.2f}",
+            },
+            "mensaje": "",
+        }
+    )
+
+
+@require_GET
+@rol_requerido(*ROLES_LECTURA)
+def movimientos_cuenta_json(request):
+    fecha_desde, fecha_hasta, respuesta_error = _rango_fechas_mes(request)
+    if respuesta_error:
+        return respuesta_error
+
+    cuenta_raw = request.GET.get("cuenta_id", "").strip()
+    if cuenta_raw:
+        try:
+            cuenta_id = int(cuenta_raw)
+        except (TypeError, ValueError):
+            cuenta_id = None
+
+        cuenta = (
+            PlanCuenta.objects.filter(pk=cuenta_id, acepta_movimientos=True).first()
+            if cuenta_id is not None
+            else None
+        )
+        if cuenta is None:
+            return JsonResponse(
+                {
+                    "ok": False,
+                    "errores": {"cuenta_id": ["Selecciona una cuenta de detalle válida."]},
+                    "mensaje": "La cuenta solicitada no es válida.",
+                },
+                status=400,
+            )
+
+        lineas_confirmadas = ComprobanteLinea.objects.filter(
+            cuenta=cuenta,
+            comprobante__estado=EstadoComprobanteChoices.CONFIRMADO,
+        )
+        previo = lineas_confirmadas.filter(comprobante__fecha__lt=fecha_desde).aggregate(
+            total_debe=Sum("debe"),
+            total_haber=Sum("haber"),
+        )
+        saldo = _monto_normal(
+            previo["total_debe"] or CERO,
+            previo["total_haber"] or CERO,
+            cuenta.naturaleza,
+        )
+        saldo_anterior = saldo
+
+        lineas = (
+            lineas_confirmadas.filter(
+                comprobante__fecha__gte=fecha_desde,
+                comprobante__fecha__lte=fecha_hasta,
+            )
+            .select_related("comprobante")
+            .order_by("comprobante__fecha", "comprobante_id", "orden", "id")
+        )
+
+        filas = []
+        total_debe = CERO
+        total_haber = CERO
+        for linea in lineas:
+            saldo += _monto_normal(linea.debe, linea.haber, cuenta.naturaleza)
+            total_debe += linea.debe
+            total_haber += linea.haber
+            filas.append(
+                {
+                    "id": linea.id,
+                    "comprobante_id": linea.comprobante_id,
+                    "numero": linea.comprobante.numero,
+                    "fecha": linea.comprobante.fecha.isoformat(),
+                    "tipo": linea.comprobante.tipo,
+                    "concepto": linea.comprobante.concepto,
+                    "descripcion": linea.descripcion,
+                    "debe": f"{linea.debe:.2f}",
+                    "haber": f"{linea.haber:.2f}",
+                    "saldo": f"{saldo:.2f}",
+                }
+            )
+
+        return JsonResponse(
+            {
+                "ok": True,
+                "modo": "detalle",
+                "periodo": {
+                    "fecha_desde": fecha_desde.isoformat(),
+                    "fecha_hasta": fecha_hasta.isoformat(),
+                },
+                "cuenta": {
+                    "id": cuenta.id,
+                    "codigo": cuenta.codigo,
+                    "nombre": cuenta.nombre,
+                    "naturaleza": cuenta.naturaleza,
+                },
+                "saldo_anterior": f"{saldo_anterior:.2f}",
+                "data": filas,
+                "totales": {
+                    "movimientos": len(filas),
+                    "total_debe": f"{total_debe:.2f}",
+                    "total_haber": f"{total_haber:.2f}",
+                    "saldo_final": f"{saldo:.2f}",
+                },
+                "mensaje": "",
+            }
+        )
+
+    resumenes = list(_resumen_cuentas(fecha_hasta, fecha_desde))
+    filas = []
+    total_movimientos = 0
+    total_debe = CERO
+    total_haber = CERO
+    for resumen in resumenes:
+        debe = resumen["total_debe"] or CERO
+        haber = resumen["total_haber"] or CERO
+        saldo_periodo = _monto_normal(debe, haber, resumen["cuenta__naturaleza"])
+        filas.append(
+            {
+                "cuenta_id": resumen["cuenta_id"],
+                "codigo": resumen["cuenta__codigo"],
+                "nombre": resumen["cuenta__nombre"],
+                "tipo_cuenta": resumen["cuenta__tipo_cuenta"],
+                "naturaleza": resumen["cuenta__naturaleza"],
+                "movimientos": resumen["movimientos"],
+                "total_debe": f"{debe:.2f}",
+                "total_haber": f"{haber:.2f}",
+                "saldo_periodo": f"{saldo_periodo:.2f}",
+            }
+        )
+        total_movimientos += resumen["movimientos"]
+        total_debe += debe
+        total_haber += haber
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "modo": "resumen",
+            "periodo": {
+                "fecha_desde": fecha_desde.isoformat(),
+                "fecha_hasta": fecha_hasta.isoformat(),
+            },
+            "data": filas,
+            "totales": {
+                "cuentas": len(filas),
+                "movimientos": total_movimientos,
+                "total_debe": f"{total_debe:.2f}",
+                "total_haber": f"{total_haber:.2f}",
+            },
+            "mensaje": "",
+        }
+    )
+
+
+@require_GET
+@rol_requerido(*ROLES_LECTURA)
+def resumen_ingresos_gastos_json(request):
+    fecha_desde, fecha_hasta, respuesta_error = _rango_fechas_mes(request)
+    if respuesta_error:
+        return respuesta_error
+
+    resumenes = list(_resumen_cuentas(fecha_hasta, fecha_desde))
+    ingresos, total_ingresos = _serializar_saldos(
+        resumenes, {TipoCuentaChoices.INGRESO}, "monto"
+    )
+    gastos, total_gastos = _serializar_saldos(
+        resumenes, {TipoCuentaChoices.GASTO}, "monto"
+    )
+
+    mensuales_qs = (
+        ComprobanteLinea.objects.filter(
+            comprobante__estado=EstadoComprobanteChoices.CONFIRMADO,
+            comprobante__fecha__gte=fecha_desde,
+            comprobante__fecha__lte=fecha_hasta,
+            cuenta__acepta_movimientos=True,
+            cuenta__tipo_cuenta__in=[TipoCuentaChoices.INGRESO, TipoCuentaChoices.GASTO],
+        )
+        .annotate(mes=TruncMonth("comprobante__fecha"))
+        .values("mes", "cuenta__tipo_cuenta", "cuenta__naturaleza")
+        .annotate(total_debe=Sum("debe"), total_haber=Sum("haber"))
+        .order_by("mes")
+    )
+
+    por_mes = {}
+    for item in mensuales_qs:
+        clave_mes = item["mes"].strftime("%Y-%m")
+        if clave_mes not in por_mes:
+            por_mes[clave_mes] = {"mes": clave_mes, "ingresos": CERO, "gastos": CERO}
+        monto = _monto_normal(
+            item["total_debe"] or CERO,
+            item["total_haber"] or CERO,
+            item["cuenta__naturaleza"],
+        )
+        if item["cuenta__tipo_cuenta"] == TipoCuentaChoices.INGRESO:
+            por_mes[clave_mes]["ingresos"] += monto
+        else:
+            por_mes[clave_mes]["gastos"] += monto
+
+    serie_mensual = [
+        {
+            "mes": bucket["mes"],
+            "ingresos": f"{bucket['ingresos']:.2f}",
+            "gastos": f"{bucket['gastos']:.2f}",
+            "neto": f"{(bucket['ingresos'] - bucket['gastos']):.2f}",
+        }
+        for bucket in por_mes.values()
+    ]
+
+    resultado_neto = total_ingresos - total_gastos
+    return JsonResponse(
+        {
+            "ok": True,
+            "periodo": {
+                "fecha_desde": fecha_desde.isoformat(),
+                "fecha_hasta": fecha_hasta.isoformat(),
+            },
+            "ingresos": ingresos,
+            "gastos": gastos,
+            "serie_mensual": serie_mensual,
+            "totales": {
+                "total_ingresos": f"{total_ingresos:.2f}",
+                "total_gastos": f"{total_gastos:.2f}",
+                "resultado_neto": f"{resultado_neto:.2f}",
+            },
             "mensaje": "",
         }
     )

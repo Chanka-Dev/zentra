@@ -736,3 +736,85 @@ class ErroresConSubrutaTests(TestCase):
         html = server_error(RequestFactory().get("/x/")).content.decode()
         self.assertIn('href="/contable/"', html)
         self.assertNotIn('href="/"', html)
+
+
+class IntegracionGeneralPermisosTests(TestCase):
+    """P-14: navegación del menú lateral, URLs integradas y control de permisos por rol."""
+
+    def setUp(self):
+        clave = f"Zentra_{secrets.token_urlsafe(12)}!9"
+        self.admin = Usuario.objects.create_user(
+            username="p14_admin",
+            password=clave,
+            rol=Usuario.Rol.ADMIN,
+        )
+        self.contador = Usuario.objects.create_user(
+            username="p14_contador",
+            password=clave,
+            rol=Usuario.Rol.CONTADOR,
+        )
+        self.consulta = Usuario.objects.create_user(
+            username="p14_consulta",
+            password=clave,
+            rol=Usuario.Rol.CONSULTA,
+        )
+
+    def test_menu_lateral_expone_enlaces_y_permisos_por_rol(self):
+        self.client.force_login(self.admin)
+        resp_admin = self.client.get(reverse("dashboard"))
+        self.assertEqual(resp_admin.status_code, 200)
+        for url_name in (
+            "dashboard",
+            "empresa_info",
+            "usuarios_lista",
+            "cuentas:plan_cuentas",
+            "comprobantes:lista",
+            "libros:diario",
+            "libros:mayor",
+        ):
+            self.assertContains(resp_admin, reverse(url_name))
+
+        self.client.force_login(self.consulta)
+        resp_consulta = self.client.get(reverse("dashboard"))
+        self.assertEqual(resp_consulta.status_code, 200)
+        self.assertNotContains(resp_consulta, reverse("empresa_info"))
+        self.assertNotContains(resp_consulta, reverse("usuarios_lista"))
+        for url_name in (
+            "cuentas:plan_cuentas",
+            "comprobantes:lista",
+            "libros:diario",
+            "libros:mayor",
+        ):
+            self.assertContains(resp_consulta, reverse(url_name))
+
+    def test_rutas_integradas_respetan_roles(self):
+        rutas_html_lectura = (
+            "dashboard",
+            "cuentas:plan_cuentas",
+            "comprobantes:lista",
+            "libros:diario",
+            "libros:mayor",
+        )
+        self.client.logout()
+        for url_name in rutas_html_lectura + ("empresa_info", "usuarios_lista"):
+            self.assertEqual(self.client.get(reverse(url_name)).status_code, 302)
+
+        self.client.force_login(self.consulta)
+        for url_name in rutas_html_lectura:
+            self.assertEqual(self.client.get(reverse(url_name)).status_code, 200)
+        self.assertEqual(self.client.get(reverse("empresa_info")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("usuarios_lista")).status_code, 403)
+
+        self.client.force_login(self.contador)
+        self.assertEqual(self.client.get(reverse("empresa_info")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("usuarios_lista")).status_code, 403)
+
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse("usuarios_lista")).status_code, 200)
+
+    def test_submenu_contabilidad_se_abre_en_libros(self):
+        self.client.force_login(self.contador)
+        resp = self.client.get(reverse("libros:diario"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'id="contabilidadSubmenu"')
+        self.assertContains(resp, 'class="collapse app-submenu show"')

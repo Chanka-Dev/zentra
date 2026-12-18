@@ -172,6 +172,155 @@ class ReportesApiTests(TestCase):
     def test_endpoint_requiere_autenticacion(self):
         self.client.logout()
 
-        respuesta = self.client.get(reverse("reportes:balance_general_json"))
+        for nombre in (
+            "reportes:balance_general_json",
+            "reportes:comprobantes_json",
+            "reportes:movimientos_cuenta_json",
+            "reportes:resumen_ingresos_gastos_json",
+        ):
+            with self.subTest(endpoint=nombre):
+                respuesta = self.client.get(reverse(nombre))
+                self.assertEqual(respuesta.status_code, 401)
 
-        self.assertEqual(respuesta.status_code, 401)
+    def test_reporte_comprobantes_filtra_por_periodo_tipo_estado_y_busqueda(self):
+        self.crear_movimiento(
+            "AJU-2026-00001", date(2026, 12, 5), self.caja, Decimal("100.00"), Decimal("0.00")
+        )
+        c2 = self.crear_movimiento(
+            "AJU-2026-00002",
+            date(2026, 12, 8),
+            self.gasto,
+            Decimal("30.00"),
+            Decimal("0.00"),
+            EstadoComprobanteChoices.BORRADOR,
+        )
+        c2.tipo = TipoComprobanteChoices.EGRESO
+        c2.concepto = "Pago papelería diciembre"
+        c2.save(update_fields=["tipo", "concepto"])
+        self.crear_movimiento(
+            "AJU-2026-00003", date(2026, 11, 28), self.ingreso, Decimal("0.00"), Decimal("40.00")
+        )
+
+        resp = self.client.get(
+            reverse("reportes:comprobantes_json"),
+            {"fecha_desde": "2026-12-01", "fecha_hasta": "2026-12-31"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["totales"]["comprobantes"], 2)
+        self.assertEqual(data["totales"]["confirmados"], 1)
+        self.assertEqual(data["totales"]["borradores"], 1)
+        self.assertEqual(data["totales"]["total_debe"], "130.00")
+
+        resp_filtro = self.client.get(
+            reverse("reportes:comprobantes_json"),
+            {
+                "fecha_desde": "2026-12-01",
+                "fecha_hasta": "2026-12-31",
+                "tipo": "egreso",
+                "estado": "borrador",
+                "q": "papelería",
+            },
+        )
+        self.assertEqual(resp_filtro.status_code, 200)
+        self.assertEqual(resp_filtro.json()["totales"]["comprobantes"], 1)
+        self.assertEqual(resp_filtro.json()["data"][0]["numero"], "AJU-2026-00002")
+
+        resp_invalido = self.client.get(
+            reverse("reportes:comprobantes_json"),
+            {"tipo": "inexistente", "estado": "otro"},
+        )
+        self.assertEqual(resp_invalido.status_code, 400)
+        self.assertIn("tipo", resp_invalido.json()["errores"])
+        self.assertIn("estado", resp_invalido.json()["errores"])
+
+    def test_movimientos_por_cuenta_resumen_y_detalle_con_saldo_acumulado(self):
+        self.crear_movimiento(
+            "AJU-2026-00001", date(2026, 11, 20), self.caja, Decimal("100.00"), Decimal("0.00")
+        )
+        self.crear_movimiento(
+            "AJU-2026-00002", date(2026, 12, 4), self.caja, Decimal("50.00"), Decimal("0.00")
+        )
+        self.crear_movimiento(
+            "AJU-2026-00003", date(2026, 12, 9), self.caja, Decimal("0.00"), Decimal("30.00")
+        )
+        self.crear_movimiento(
+            "AJU-2026-00004",
+            date(2026, 12, 10),
+            self.caja,
+            Decimal("200.00"),
+            Decimal("0.00"),
+            EstadoComprobanteChoices.BORRADOR,
+        )
+
+        resp_resumen = self.client.get(
+            reverse("reportes:movimientos_cuenta_json"),
+            {"fecha_desde": "2026-12-01", "fecha_hasta": "2026-12-31"},
+        )
+        self.assertEqual(resp_resumen.status_code, 200)
+        resumen = resp_resumen.json()
+        self.assertEqual(resumen["modo"], "resumen")
+        self.assertEqual(resumen["totales"]["cuentas"], 2)
+        fila_caja = next(f for f in resumen["data"] if f["cuenta_id"] == self.caja.id)
+        self.assertEqual(fila_caja["total_debe"], "50.00")
+        self.assertEqual(fila_caja["total_haber"], "30.00")
+        self.assertEqual(fila_caja["saldo_periodo"], "20.00")
+
+        resp_detalle = self.client.get(
+            reverse("reportes:movimientos_cuenta_json"),
+            {
+                "fecha_desde": "2026-12-01",
+                "fecha_hasta": "2026-12-31",
+                "cuenta_id": self.caja.id,
+            },
+        )
+        self.assertEqual(resp_detalle.status_code, 200)
+        detalle = resp_detalle.json()
+        self.assertEqual(detalle["modo"], "detalle")
+        self.assertEqual(detalle["saldo_anterior"], "100.00")
+        self.assertEqual(detalle["totales"]["movimientos"], 2)
+        self.assertEqual(detalle["data"][0]["saldo"], "150.00")
+        self.assertEqual(detalle["data"][1]["saldo"], "120.00")
+        self.assertEqual(detalle["totales"]["saldo_final"], "120.00")
+
+        resp_mala = self.client.get(
+            reverse("reportes:movimientos_cuenta_json"),
+            {"cuenta_id": "abc"},
+        )
+        self.assertEqual(resp_mala.status_code, 400)
+        self.assertIn("cuenta_id", resp_mala.json()["errores"])
+
+    def test_resumen_ingresos_gastos_y_permiso_consulta(self):
+        self.crear_movimiento(
+            "AJU-2026-00001", date(2026, 11, 15), self.ingreso, Decimal("0.00"), Decimal("80.00")
+        )
+        self.crear_movimiento(
+            "AJU-2026-00002", date(2026, 12, 10), self.ingreso, Decimal("0.00"), Decimal("120.00")
+        )
+        self.crear_movimiento(
+            "AJU-2026-00003", date(2026, 12, 12), self.gasto, Decimal("45.00"), Decimal("0.00")
+        )
+
+        consulta = Usuario.objects.create_user(
+            username="consulta_reportes",
+            password=secrets.token_urlsafe(16),
+            rol=Usuario.Rol.CONSULTA,
+        )
+        self.client.force_login(consulta)
+
+        resp = self.client.get(
+            reverse("reportes:resumen_ingresos_gastos_json"),
+            {"fecha_desde": "2026-11-01", "fecha_hasta": "2026-12-31"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        cuerpo = resp.json()
+        self.assertEqual(cuerpo["totales"]["total_ingresos"], "200.00")
+        self.assertEqual(cuerpo["totales"]["total_gastos"], "45.00")
+        self.assertEqual(cuerpo["totales"]["resultado_neto"], "155.00")
+        self.assertEqual(
+            [m["mes"] for m in cuerpo["serie_mensual"]],
+            ["2026-11", "2026-12"],
+        )
+        self.assertEqual(cuerpo["serie_mensual"][0]["ingresos"], "80.00")
+        self.assertEqual(cuerpo["serie_mensual"][1]["neto"], "75.00")
