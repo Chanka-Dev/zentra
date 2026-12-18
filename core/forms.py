@@ -130,6 +130,9 @@ class ZentraAuthenticationForm(AuthenticationForm):
     """Formulario de login con mensajes en español para la pantalla C-05."""
 
     error_messages = {
-        "invalid_login": "El usuario o la contraseña son incorrectos. Verifica tus datos e inténtalo de nuevo.",
+        "invalid_login": (
+            "El usuario o la contraseña son incorrectos. "
+            "Verifica tus datos e inténtalo de nuevo."
+        ),
         "inactive": "Esta cuenta está desactivada. Contacta al administrador.",
     }

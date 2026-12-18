@@ -3,7 +3,7 @@ import secrets
 
 from django.contrib.auth import get_user_model
 from django.template.loader import render_to_string
-from django.test import override_settings, RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from core.datatables import respuesta_datatable
@@ -703,6 +703,7 @@ class PaginasPublicasTests(TestCase):
 
     def test_500_personalizado(self):
         from django.test import RequestFactory
+
         from .views import server_error
 
         resp = server_error(RequestFactory().get("/falla/"))
