@@ -82,17 +82,17 @@
           {% endif %}
           {% if user.is_superuser or user.rol == "admin" or user.rol == "contador" or user.rol == "consulta" %}
             <button
-              class="nav-link text-white text-start app-nav-toggle collapsed"
+              class="nav-link text-white text-start app-nav-toggle{% if request.resolver_match.url_name != 'plan_cuentas' and request.resolver_match.url_name != 'diario' and request.resolver_match.url_name != 'mayor' and request.resolver_match.namespace != 'comprobantes' %} collapsed{% endif %}"
               type="button"
               data-bs-toggle="collapse"
               data-bs-target="#contabilidadSubmenu"
-              aria-expanded="false"
+              aria-expanded="{% if request.resolver_match.url_name == 'plan_cuentas' or request.resolver_match.url_name == 'diario' or request.resolver_match.url_name == 'mayor' or request.resolver_match.namespace == 'comprobantes' %}true{% else %}false{% endif %}"
               aria-controls="contabilidadSubmenu"
             >
               <i class="bi bi-journal-text me-2" aria-hidden="true"></i>Contabilidad
               <i class="bi bi-chevron-down ms-auto app-nav-chevron" aria-hidden="true"></i>
             </button>
-            <div class="collapse app-submenu" id="contabilidadSubmenu">
+            <div class="collapse app-submenu{% if request.resolver_match.url_name == 'plan_cuentas' or request.resolver_match.url_name == 'diario' or request.resolver_match.url_name == 'mayor' or request.resolver_match.namespace == 'comprobantes' %} show{% endif %}" id="contabilidadSubmenu">
               <a
                 class="nav-link text-white{% if request.resolver_match.url_name == 'plan_cuentas' %} active{% endif %}"
                 href="{% url 'cuentas:plan_cuentas' %}"
@@ -103,7 +103,16 @@
                 href="{% url 'comprobantes:lista' %}"
                 {% if request.resolver_match.namespace == 'comprobantes' %}aria-current="page"{% endif %}
               >Comprobantes</a>
-              <span class="nav-link app-nav-disabled" aria-disabled="true">Libros contables</span>
+              <a
+                class="nav-link text-white{% if request.resolver_match.url_name == 'diario' %} active{% endif %}"
+                href="{% url 'libros:diario' %}"
+                {% if request.resolver_match.url_name == 'diario' %}aria-current="page"{% endif %}
+              >Libro diario</a>
+              <a
+                class="nav-link text-white{% if request.resolver_match.url_name == 'mayor' %} active{% endif %}"
+                href="{% url 'libros:mayor' %}"
+                {% if request.resolver_match.url_name == 'mayor' %}aria-current="page"{% endif %}
+              >Libro mayor</a>
             </div>
 
             <button

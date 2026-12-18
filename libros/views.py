@@ -5,15 +5,37 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.db.models import Sum
 from django.http import JsonResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET
+from django.views.generic import TemplateView
 
 from comprobantes.models import Comprobante, ComprobanteLinea, EstadoComprobanteChoices
-from core.mixins import rol_requerido
+from core.mixins import RolRequeridoMixin, rol_requerido
 from cuentas.models import NaturalezaCuentaChoices, PlanCuenta
 
 Usuario = get_user_model()
 ROLES_LECTURA = (Usuario.Rol.ADMIN, Usuario.Rol.CONTADOR, Usuario.Rol.CONSULTA)
+
+
+class LibroDiarioView(RolRequeridoMixin, TemplateView):
+    template_name = "libros/diario.html"
+    roles_permitidos = ROLES_LECTURA
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["urls_libros"] = {"diario": reverse("libros:diario_json")}
+        return contexto
+
+
+class LibroMayorView(RolRequeridoMixin, TemplateView):
+    template_name = "libros/mayor.html"
+    roles_permitidos = ROLES_LECTURA
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["urls_libros"] = {"mayor": reverse("libros:mayor_json")}
+        return contexto
 
 
 def _fecha_periodo(valor, campo):
