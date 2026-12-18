@@ -4,8 +4,10 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.db.models import Count, Q
-from django.http import JsonResponse
+from django.http import HttpResponseServerError, JsonResponse
 from django.shortcuts import get_object_or_404
+from django.template.loader import render_to_string
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import TemplateView
 
@@ -283,3 +285,20 @@ def usuario_estado_json(request, pk):
             "mensaje": f"Usuario {estado_texto} correctamente.",
         }
     )
+
+
+def server_error(request):
+    """Handler 500 robusto: no usa context processors ni la base de datos."""
+    try:
+        html = render_to_string(
+            "500.html",
+            {"request_path": request.path, "ahora": timezone.now()},
+        )
+    except Exception:
+        html = (
+            "<!doctype html><html lang='es'><meta charset='utf-8'>"
+            "<title>Error del servidor</title>"
+            "<h1>Error del servidor</h1>"
+            "<p>Algo salió mal. Intenta de nuevo en unos minutos.</p></html>"
+        )
+    return HttpResponseServerError(html)

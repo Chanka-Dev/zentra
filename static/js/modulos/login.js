@@ -28,6 +28,26 @@
       limpiarError($password, $("#error-password"));
     });
 
+    // Mostrar / ocultar contraseña
+    $form.on("click", "[data-toggle-password]", function () {
+      const $boton = $(this);
+      const $campo = $($boton.data("togglePassword"));
+      const visible = $campo.attr("type") === "text";
+
+      $campo.attr("type", visible ? "password" : "text");
+      $boton
+        .attr("aria-pressed", String(!visible))
+        .attr("aria-label", visible ? "Mostrar contraseña" : "Ocultar contraseña")
+        .find(".bi")
+        .toggleClass("bi-eye", visible)
+        .toggleClass("bi-eye-slash", !visible);
+    });
+
+    // Al volver con "atrás" el navegador puede restaurar el botón deshabilitado
+    $(window).on("pageshow", function () {
+      $form.find("[type=submit]").prop("disabled", false);
+    });
+
     $form.on("submit", function (evento) {
       let valido = true;
       let $primero = null;
@@ -49,7 +69,11 @@
         if ($primero) {
           $primero.trigger("focus");
         }
+        return;
       }
+
+      // Evita doble envío
+      $form.find("[type=submit]").prop("disabled", true);
     });
   });
 })(jQuery);

@@ -1,6 +1,7 @@
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 
+from .forms import ZentraAuthenticationForm
 from .views import (
     DashboardView,
     InformacionEmpresaView,
@@ -22,6 +23,7 @@ urlpatterns = [
         "login/",
         LoginView.as_view(
             template_name="core/login.html",
+            authentication_form=ZentraAuthenticationForm,
             redirect_authenticated_user=True,
         ),
         name="login",

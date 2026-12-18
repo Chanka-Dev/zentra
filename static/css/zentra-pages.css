@@ -1,0 +1,233 @@
+/* ==========================================================================
+   Zentra Pages v1: layouts de login y páginas de error
+   [C-05] Carga después de zentra-theme.css (usa sus tokens --z-*)
+   ========================================================================== */
+
+.btn:hover { text-decoration: none; }
+
+/* Marca ------------------------------------------------------------------- */
+.brand-lockup { display: flex; align-items: center; gap: .875rem; }
+.brand-lockup img { display: block; width: 48px; height: 48px; border-radius: 12px; }
+.error-page .brand-lockup img { width: 44px; height: 44px; border-radius: 11px; }
+.brand-lockup__name { margin: 0; font-size: 1.125rem; line-height: 1.5rem; font-weight: 600; color: var(--z-white); }
+.brand-lockup__by { margin: 0; font-size: .8125rem; line-height: 1.125rem; color: #B6BECC; }
+.error-page .brand-lockup__name { font-size: 1rem; line-height: 1.375rem; }
+.error-page .brand-lockup__by { font-size: .75rem; line-height: 1rem; }
+
+/* Login: pantalla dividida ------------------------------------------------ */
+.auth-split {
+  min-height: 100vh;
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--z-gray-50);
+}
+
+.auth-brand {
+  flex: 1 1 560px;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3rem;
+  padding: 2.5rem 3.5rem 2.875rem;
+  color: var(--z-white);
+  background: linear-gradient(160deg, var(--z-navy) 0%, var(--z-ink) 72%);
+}
+.auth-brand__title {
+  max-width: 30rem;
+  margin: 0;
+  font-size: 2.75rem;
+  line-height: 3.25rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+.auth-brand__text { max-width: 27.5rem; margin: 1rem 0 0; font-size: 1rem; line-height: 1.5; color: #B6BECC; }
+.auth-brand__art { display: block; width: 100%; max-width: 520px; height: auto; margin-top: 2.5rem; }
+.auth-brand__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem 1.5rem;
+  font-size: .8125rem;
+  line-height: 1.125rem;
+  color: var(--z-gray-400);
+}
+.auth-brand__bar {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 6px;
+  background: var(--z-gradient);
+}
+
+.auth-main {
+  flex: 1 1 480px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 2rem;
+}
+.auth-card {
+  width: 100%;
+  max-width: 27.5rem;
+  padding: 2.5rem;
+  background: var(--z-white);
+  border: 1px solid var(--z-gray-200);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(11, 15, 20, .04), 0 8px 24px rgba(11, 15, 20, .06);
+}
+.auth-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--z-gray-100);
+  font-size: .75rem;
+  line-height: 1rem;
+  color: var(--z-gray-600);
+}
+
+/* Campos con ícono -------------------------------------------------------- */
+.input-icon { position: relative; }
+.input-icon__left {
+  position: absolute;
+  left: .875rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  color: var(--z-gray-600);
+  pointer-events: none;
+}
+.input-icon .form-control,
+.input-icon .form-select { padding-left: 2.75rem; }
+.input-icon .input-icon__pad-end { padding-right: 3.25rem; }
+.input-icon .form-control.is-invalid { background-image: none; }
+.input-icon__action {
+  position: absolute;
+  right: .25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2.5rem;
+  height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--z-radius-sm);
+  background: transparent;
+  color: var(--z-gray-600);
+  cursor: pointer;
+}
+.input-icon__action:hover { background: var(--z-gray-100); color: var(--z-ink); }
+.input-icon__action[aria-pressed="true"] { color: var(--z-royal); }
+.input-icon__left .bi { font-size: 1.125rem; line-height: 1; }
+.input-icon__action .bi { font-size: 1.125rem; line-height: 1; }
+/* El input vive dentro de .input-icon, no es hermano de .invalid-feedback */
+.input-icon:has(.is-invalid) ~ .invalid-feedback { display: block; }
+.invalid-feedback:empty { display: none !important; }
+
+/* Páginas de error (404, 500) --------------------------------------------- */
+.error-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-image: radial-gradient(60% 55% at 50% 42%, rgba(47, 91, 255, .24) 0%, rgba(11, 26, 92, 0) 70%);
+}
+.error-page__header { display: flex; align-items: center; padding: 2rem 3rem; }
+.error-page__main {
+  /* contable.css define main { color; background } para el layout interno */
+  background-color: transparent;
+  color: inherit;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 2rem;
+  text-align: center;
+}
+.error-page__art { display: block; width: 100%; max-width: 360px; height: auto; }
+.error-code {
+  margin: 1.25rem 0 0;
+  font-family: var(--z-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(5rem, 14vw, 7rem);
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -.02em;
+  color: var(--z-white);
+}
+.error-page h1 { margin: .75rem 0 0; font-size: 2rem; line-height: 2.5rem; font-weight: 700; color: var(--z-white); }
+.error-page__text { max-width: 32.5rem; margin: .75rem 0 0; font-size: 1rem; line-height: 1.5; color: #B6BECC; }
+.error-page__note { margin: 1.5rem 0 0; font-size: .875rem; line-height: 1.25rem; color: var(--z-gray-400); }
+
+.error-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem 1.75rem;
+  margin-top: 1.5rem;
+  padding: .625rem 1.25rem;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: var(--z-radius);
+}
+.error-meta__item { display: flex; align-items: center; gap: .75rem; }
+.error-meta .z-label { color: var(--z-gray-400); }
+.error-meta code {
+  font-family: var(--z-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: .875rem;
+  font-weight: 500;
+  color: var(--z-white);
+  word-break: break-all;
+}
+
+.error-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; margin-top: 2rem; }
+.error-page__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem 1.5rem;
+  padding: 1.5rem 3rem;
+  font-size: .75rem;
+  line-height: 1rem;
+  color: var(--z-gray-400);
+}
+
+.error-page {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--z-ink);
+  background-image: radial-gradient(60% 55% at 50% 42%, rgba(47, 91, 255, .24) 0%, rgba(11, 26, 92, 0) 70%);
+  color: var(--z-white);
+}
+
+@media (max-width: 575.98px) {
+  .auth-brand { padding: 1.5rem 1.5rem 2rem; gap: 2rem; }
+  .auth-brand__title { font-size: 2rem; line-height: 2.5rem; }
+  .auth-brand__art { display: none; }
+  .auth-main { padding: 1.5rem 1rem; }
+  .auth-card { padding: 1.5rem; }
+  .error-page__header, .error-page__footer { padding-left: 1.5rem; padding-right: 1.5rem; }
+}
+
+/* Botón secundario legible sobre fondo oscuro (contable.css lo pisa) */
+.error-page .btn-outline-primary {
+  --bs-btn-color: var(--z-white);
+  --bs-btn-border-color: rgba(255, 255, 255, .6);
+  --bs-btn-hover-color: var(--z-ink);
+  --bs-btn-hover-bg: var(--z-white);
+  --bs-btn-hover-border-color: var(--z-white);
+  --bs-btn-active-color: var(--z-ink);
+  --bs-btn-active-bg: var(--z-white);
+  color: var(--z-white);
+  border-color: rgba(255, 255, 255, .6);
+}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Página no encontrada · Zentra Contable{% endblock %}
+{% block body_class %}bg-ink surface-dark{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/zentra-pages.css' %}">
+{% endblock %}
+
+{% block layout %}
+{% url 'dashboard' as home_url %}
+<div class="error-page">
+
+  <header class="error-page__header">
+    <div class="brand-lockup">
+      <img src="{% static 'img/zentra-symbol.png' %}" alt="Zentra" width="44" height="44">
+      <div>
+        <p class="brand-lockup__name">Zentra Contable</p>
+        <p class="brand-lockup__by">Desarrollado por Zentra</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="error-page__main">
+    <svg class="error-page__art" viewBox="0 0 360 120" width="360" height="120" fill="none" aria-hidden="true" focusable="false">
+      <path d="M0 104 C56 104 84 58 136 58" stroke="rgba(255,255,255,0.25)" stroke-width="3" stroke-linecap="round"/>
+      <path d="M0 84 C50 84 70 34 120 34 C170 34 190 84 240 78" stroke="#2F5BFF" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="308" cy="60" r="24" stroke="rgba(255,255,255,0.55)" stroke-width="2.5" stroke-dasharray="4 6"/>
+      <text x="308" y="68" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="22" font-weight="600" fill="#B6BECC">?</text>
+    </svg>
+
+    <p class="error-code">404</p>
+    <h1>Página no encontrada</h1>
+    <p class="error-page__text">La dirección que buscas no existe o fue movida. Revisa que la URL sea correcta o vuelve al dashboard para continuar.</p>
+
+    {% if request_path %}
+    <div class="error-meta">
+      <div class="error-meta__item">
+        <span class="z-label">Ruta solicitada</span>
+        <code>{{ request_path }}</code>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="error-actions">
+      <a class="btn btn-accent btn-lg" href="{{ home_url }}">
+        Volver al dashboard <i class="bi bi-arrow-right" aria-hidden="true"></i>
+      </a>
+      <button type="button" class="btn btn-outline-primary btn-lg" data-history-back data-home="{{ home_url }}">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver atrás
+      </button>
+    </div>
+  </main>
+
+  <footer class="error-page__footer">
+    <span>© {% now "Y" %} Zentra · Versión 1.0</span>
+    <span>Soporte: Zentra Bolivia</span>
+  </footer>
+
+</div>
+{% endblock layout %}
+
+{% block extra_js %}
+<script src="{% static 'js/errores.js' %}"></script>
+{% endblock %}
