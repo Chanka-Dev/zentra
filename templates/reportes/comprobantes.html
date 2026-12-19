@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Reporte de comprobantes – Contable{% endblock %}
+{% block page_title %}Reporte de comprobantes{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/reportes.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="reportes-vista" data-reporte="comprobantes" data-url-datos="{{ url_api }}">
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Reporte de comprobantes</h1>
+    <p class="text-muted small mb-0">Consulta comprobantes por periodo, tipo, estado o texto.</p>
+  </div>
+  <form data-filtros class="card card-body mb-4">
+    <div class="row g-3 align-items-end">
+      <div class="col-12 col-md-6 col-xl-3">
+        <label class="form-label" for="fecha_desde">Fecha desde</label>
+        <input class="form-control" type="date" id="fecha_desde" name="fecha_desde" required>
+      </div>
+      <div class="col-12 col-md-6 col-xl-3">
+        <label class="form-label" for="fecha_hasta">Fecha hasta</label>
+        <input class="form-control" type="date" id="fecha_hasta" name="fecha_hasta" required>
+      </div>
+      <div class="col-12 col-md-6 col-xl-2">
+        <label class="form-label" for="tipo">Tipo</label>
+        <select class="form-select" id="tipo" name="tipo">
+          <option value="">Todos</option>
+          <option value="ingreso">Ingreso</option>
+          <option value="egreso">Egreso</option>
+          <option value="traspaso">Traspaso</option>
+          <option value="apertura">Apertura</option>
+          <option value="ajuste">Ajuste</option>
+        </select>
+      </div>
+      <div class="col-12 col-md-6 col-xl-2">
+        <label class="form-label" for="estado">Estado</label>
+        <select class="form-select" id="estado" name="estado">
+          <option value="">Todos</option>
+          <option value="borrador">Borrador</option>
+          <option value="confirmado">Confirmado</option>
+          <option value="anulado">Anulado</option>
+        </select>
+      </div>
+      <div class="col-12 col-md-8 col-xl-10">
+        <label class="form-label" for="q">Búsqueda</label>
+        <input class="form-control" type="search" id="q" name="q" placeholder="Número, concepto o referencia">
+      </div>
+      <div class="col-12 col-md-4 col-xl-2">
+        <button class="btn btn-primary w-100" type="submit">
+          <i class="bi bi-search me-1" aria-hidden="true"></i>Consultar
+        </button>
+      </div>
+    </div>
+  </form>
+  <div data-estado class="alert alert-info reportes-alerta" role="status" aria-live="polite">
+    <i class="bi bi-info-circle" aria-hidden="true"></i><span>Cargando reporte…</span>
+  </div>
+  <div data-resultados hidden></div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modulos/reportes.js' %}"></script>
+{% endblock %}

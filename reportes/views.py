@@ -6,8 +6,10 @@ from django.contrib.auth import get_user_model
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncMonth
 from django.http import JsonResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET
+from django.views.generic import TemplateView
 
 from comprobantes.models import (
     Comprobante,
@@ -15,12 +17,25 @@ from comprobantes.models import (
     EstadoComprobanteChoices,
     TipoComprobanteChoices,
 )
-from core.mixins import rol_requerido
+from core.mixins import RolRequeridoMixin, rol_requerido
 from cuentas.models import NaturalezaCuentaChoices, PlanCuenta, TipoCuentaChoices
 
 Usuario = get_user_model()
 ROLES_LECTURA = (Usuario.Rol.ADMIN, Usuario.Rol.CONTADOR, Usuario.Rol.CONSULTA)
 CERO = Decimal("0.00")
+
+
+class ReporteView(RolRequeridoMixin, TemplateView):
+    roles_permitidos = ROLES_LECTURA
+    api_url_name = ""
+    template_name = ""
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["url_api"] = reverse(f"reportes:{self.api_url_name}")
+        if self.api_url_name == "movimientos_cuenta_json":
+            contexto["url_cuentas"] = reverse("comprobantes:cuentas_json")
+        return contexto
 
 
 def _fecha_periodo(valor, campo):
