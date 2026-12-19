@@ -2,6 +2,7 @@
 import secrets
 from datetime import date
 from decimal import Decimal
+from html.parser import HTMLParser
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -16,6 +17,129 @@ from comprobantes.models import (
 from cuentas.models import NaturalezaCuentaChoices, PlanCuenta, TipoCuentaChoices
 
 Usuario = get_user_model()
+
+
+class EnlacesActivosParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.enlaces_activos = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "a":
+            return
+        atributos = dict(attrs)
+        if (
+            "active" in atributos.get("class", "").split()
+            and atributos.get("aria-current") == "page"
+        ):
+            self.enlaces_activos.append(atributos.get("href"))
+
+
+class ReportesVistasTests(TestCase):
+    paginas = (
+        ("balance_general", "balance_general_json", ("fecha",)),
+        ("estado_resultados", "estado_resultados_json", ("fecha_desde", "fecha_hasta")),
+        (
+            "comprobantes",
+            "comprobantes_json",
+            ("fecha_desde", "fecha_hasta", "tipo", "estado", "q"),
+        ),
+        (
+            "movimientos_cuenta",
+            "movimientos_cuenta_json",
+            ("cuenta_id", "fecha_desde", "fecha_hasta"),
+        ),
+        (
+            "resumen_ingresos_gastos",
+            "resumen_ingresos_gastos_json",
+            ("fecha_desde", "fecha_hasta"),
+        ),
+    )
+
+    def test_paginas_reportes_permiten_roles_lectura_y_conectan_sus_apis(self):
+        for rol in (
+            Usuario.Rol.ADMIN,
+            Usuario.Rol.CONTADOR,
+            Usuario.Rol.CONSULTA,
+        ):
+            usuario = Usuario.objects.create_user(
+                username=f"reportes_{rol}",
+                password=secrets.token_urlsafe(16),
+                rol=rol,
+            )
+            self.client.force_login(usuario)
+            for pagina, api, filtros in self.paginas:
+                with self.subTest(rol=rol, pagina=pagina):
+                    respuesta = self.client.get(reverse(f"reportes:{pagina}"))
+                    url_api = reverse(f"reportes:{api}")
+                    self.assertEqual(respuesta.status_code, 200)
+                    self.assertEqual(
+                        respuesta.context["url_api"],
+                        url_api,
+                    )
+                    self.assertContains(
+                        respuesta,
+                        f'data-url-datos="{url_api}"',
+                    )
+                    self.assertContains(respuesta, 'data-filtros')
+                    for filtro in filtros:
+                        self.assertContains(respuesta, f'name="{filtro}"')
+                    self.assertContains(respuesta, 'role="status"')
+                    self.assertContains(respuesta, "Cargando reporte")
+                    self.assertContains(respuesta, "data-resultados hidden")
+                    self.assertIn("script-src 'self'", respuesta["Content-Security-Policy"])
+                    self.assertIn("style-src 'self'", respuesta["Content-Security-Policy"])
+                    self.assertNotRegex(
+                        respuesta.content.decode(),
+                        r"<script\b(?![^>]*\bsrc\s*=)[^>]*>[\s\S]*?</script\s*>"
+                        r"|<script\b[^>]*>[^<]*[^<\s][\s\S]*?</script\s*>"
+                        r"|<style\b[^>]*>[\s\S]*?</style\s*>"
+                        r"|\sstyle\s*=",
+                    )
+                    self.assertContains(respuesta, 'aria-current="page"')
+                    parser = EnlacesActivosParser()
+                    parser.feed(respuesta.content.decode())
+                    self.assertEqual(
+                        parser.enlaces_activos,
+                        [reverse(f"reportes:{pagina}")],
+                    )
+                    if pagina == "movimientos_cuenta":
+                        self.assertContains(
+                            respuesta,
+                            f'data-url-cuentas="{reverse("comprobantes:cuentas_json")}"',
+                        )
+
+    def test_pagina_reporte_rechaza_rol_no_autorizado(self):
+        usuario = Usuario.objects.create_user(
+            username="sin_permiso_reportes",
+            password=secrets.token_urlsafe(16),
+            rol="sin_permiso",
+        )
+        self.client.force_login(usuario)
+
+        respuesta = self.client.get(reverse("reportes:estado_resultados"))
+
+        self.assertEqual(respuesta.status_code, 403)
+
+    def test_paginas_reportes_permiten_superusuario(self):
+        usuario = Usuario.objects.create_user(
+            username="superuser_reportes",
+            password=secrets.token_urlsafe(16),
+            is_superuser=True,
+        )
+        self.client.force_login(usuario)
+
+        for pagina, _, _ in self.paginas:
+            with self.subTest(pagina=pagina):
+                respuesta = self.client.get(reverse(f"reportes:{pagina}"))
+                self.assertEqual(respuesta.status_code, 200)
+
+    def test_paginas_reportes_redirigen_usuario_anonimo_a_login(self):
+        for pagina, _, _ in self.paginas:
+            with self.subTest(pagina=pagina):
+                respuesta = self.client.get(reverse(f"reportes:{pagina}"))
+                self.assertEqual(respuesta.status_code, 302)
+                self.assertEqual(respuesta.url.split("?", 1)[0], reverse("login"))
 
 
 class ReportesApiTests(TestCase):
@@ -154,6 +278,83 @@ class ReportesApiTests(TestCase):
         self.assertEqual(cuerpo["iue"], "10.00")
         self.assertEqual(cuerpo["utilidad_neta"], "30.00")
 
+    def test_estado_resultados_responde_sin_datos(self):
+        respuesta = self.client.get(
+            reverse("reportes:estado_resultados_json"),
+            {"fecha_desde": "2026-12-01", "fecha_hasta": "2026-12-31"},
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        cuerpo = respuesta.json()
+        self.assertTrue(cuerpo["ok"])
+        self.assertEqual(cuerpo["ingresos"], {"data": [], "total": "0.00"})
+        self.assertEqual(cuerpo["gastos"], {"data": [], "total": "0.00"})
+        self.assertEqual(cuerpo["utilidad_antes_impuestos"], "0.00")
+        self.assertEqual(cuerpo["iue"], "0.00")
+        self.assertEqual(cuerpo["utilidad_neta"], "0.00")
+
+    def test_apis_restantes_responden_sin_datos(self):
+        consultas = (
+            ("reportes:balance_general_json", {"fecha": "2026-12-31"}),
+            (
+                "reportes:comprobantes_json",
+                {"fecha_desde": "2026-12-01", "fecha_hasta": "2026-12-31"},
+            ),
+            (
+                "reportes:movimientos_cuenta_json",
+                {"fecha_desde": "2026-12-01", "fecha_hasta": "2026-12-31"},
+            ),
+            (
+                "reportes:resumen_ingresos_gastos_json",
+                {"fecha_desde": "2026-12-01", "fecha_hasta": "2026-12-31"},
+            ),
+        )
+        for nombre, parametros in consultas:
+            with self.subTest(endpoint=nombre):
+                respuesta = self.client.get(reverse(nombre), parametros)
+                self.assertEqual(respuesta.status_code, 200)
+                cuerpo = respuesta.json()
+                self.assertTrue(cuerpo["ok"])
+                if nombre == "reportes:balance_general_json":
+                    for grupo in ("activo", "pasivo", "patrimonio"):
+                        self.assertEqual(cuerpo[grupo], {"data": [], "total": "0.00"})
+                    self.assertEqual(cuerpo["resultado_ejercicio"], "0.00")
+                    self.assertEqual(
+                        cuerpo["total_pasivo_mas_patrimonio_y_resultado"],
+                        "0.00",
+                    )
+                    self.assertTrue(cuerpo["balance_verificacion"])
+                elif nombre == "reportes:comprobantes_json":
+                    self.assertEqual(cuerpo["data"], [])
+                    self.assertEqual(
+                        cuerpo["totales"],
+                        {
+                            "comprobantes": 0,
+                            "confirmados": 0,
+                            "borradores": 0,
+                            "anulados": 0,
+                            "total_debe": "0.00",
+                            "total_haber": "0.00",
+                        },
+                    )
+                elif nombre == "reportes:movimientos_cuenta_json":
+                    self.assertEqual(cuerpo["modo"], "resumen")
+                    self.assertEqual(cuerpo["data"], [])
+                    self.assertEqual(cuerpo["totales"]["cuentas"], 0)
+                    self.assertEqual(cuerpo["totales"]["movimientos"], 0)
+                else:
+                    self.assertEqual(cuerpo["ingresos"], {"data": [], "total": "0.00"})
+                    self.assertEqual(cuerpo["gastos"], {"data": [], "total": "0.00"})
+                    self.assertEqual(cuerpo["serie_mensual"], [])
+                    self.assertEqual(
+                        cuerpo["totales"],
+                        {
+                            "total_ingresos": "0.00",
+                            "total_gastos": "0.00",
+                            "resultado_neto": "0.00",
+                        },
+                    )
+
     def test_rechaza_periodos_invalidos(self):
         for parametros, campo_error in (
             ({"fecha": "31-12-2026"}, "fecha"),
@@ -174,6 +375,7 @@ class ReportesApiTests(TestCase):
 
         for nombre in (
             "reportes:balance_general_json",
+            "reportes:estado_resultados_json",
             "reportes:comprobantes_json",
             "reportes:movimientos_cuenta_json",
             "reportes:resumen_ingresos_gastos_json",
@@ -181,6 +383,20 @@ class ReportesApiTests(TestCase):
             with self.subTest(endpoint=nombre):
                 respuesta = self.client.get(reverse(nombre))
                 self.assertEqual(respuesta.status_code, 401)
+
+    def test_apis_rechazan_rol_no_autorizado(self):
+        usuario = Usuario.objects.create_user(
+            username="sin_permiso_api_reportes",
+            password=secrets.token_urlsafe(16),
+            rol="sin_permiso",
+        )
+        self.client.force_login(usuario)
+
+        for _, api, _ in ReportesVistasTests.paginas:
+            with self.subTest(endpoint=api):
+                respuesta = self.client.get(reverse(f"reportes:{api}"))
+                self.assertEqual(respuesta.status_code, 403)
+                self.assertFalse(respuesta.json()["ok"])
 
     def test_reporte_comprobantes_filtra_por_periodo_tipo_estado_y_busqueda(self):
         self.crear_movimiento(

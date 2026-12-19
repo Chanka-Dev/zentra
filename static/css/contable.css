@@ -459,6 +459,11 @@ main {
   background-color: var(--gray-50);
 }
 
+.dashboard-chart {
+  height: 300px;
+  position: relative;
+}
+
 .app-main {
   max-width: 100%;
   min-width: 0;
@@ -703,6 +708,160 @@ header.navbar :where(a, button):focus-visible {
   .libros-vista button[type="submit"] {
     max-width: 100%;
     min-width: 0;
+    width: 100%;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Vistas interactivas de reportes
+   -------------------------------------------------------------------------- */
+.reportes-vista,
+.reportes-vista [data-resultados],
+.reportes-vista .row,
+.reportes-vista .row > *,
+.reportes-vista .table-responsive {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.reportes-vista [data-filtros] {
+  background: #FFFFFF;
+}
+
+.reportes-vista [data-filtros] button[type="submit"] {
+  width: auto;
+  padding: 0 24px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.reportes-vista [data-estado] {
+  padding: 12px 16px;
+  border-left-width: 4px;
+}
+
+.reportes-vista .reportes-alerta {
+  align-items: center;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border-left-width: 4px;
+}
+
+.reportes-vista .reportes-alerta:not([hidden]) {
+  display: flex;
+  gap: 0.625rem;
+}
+
+.reportes-vista .reportes-alerta--cuadrado {
+  background-color: #ECFDF3;
+  color: #067647;
+  border: 1px solid #067647;
+  border-left-width: 4px;
+}
+
+.reportes-vista .reportes-alerta--descuadrado {
+  background-color: #FEF3F2;
+  color: #B42318;
+  border: 1px solid #B42318;
+  border-left-width: 4px;
+}
+
+.reportes-vista .reportes-alerta > .bi {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+.reportes-vista .reportes-kpi {
+  gap: .375rem;
+  min-width: 0;
+  max-width: 100%;
+  border-color: #E1E6EF;
+}
+
+.reportes-vista .reportes-kpi__valor {
+  display: block;
+  min-width: 0;
+  color: #0B1A5C;
+  font-size: 1.75rem;
+  line-height: 2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.reportes-vista .reportes-kpi__valor.num-neg {
+  color: #B42318;
+}
+
+.reportes-vista .reportes-chart-card {
+  min-width: 0;
+  max-width: 100%;
+  border-color: #E1E6EF;
+}
+
+.reportes-vista .reportes-grafico {
+  position: relative;
+  height: 320px;
+}
+
+.reportes-vista .table-responsive {
+  overflow-x: auto;
+  background-color: #FFFFFF;
+  border: 0;
+  border-radius: 0;
+}
+
+.reportes-vista .table > thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 44px;
+  background-color: #F6F8FB;
+}
+
+.reportes-vista .table > tbody > tr > * {
+  height: 48px;
+  background-color: #FFFFFF;
+}
+
+.reportes-vista .table-hover > tbody > tr:hover > * {
+  --bs-table-bg-state: #F3F6FF;
+  background-color: #F3F6FF;
+}
+
+.reportes-vista .table > tfoot > tr > * {
+  border-top: 2px solid #0B0F14;
+  border-bottom: 0;
+  background-color: #F6F8FB;
+}
+
+.reportes-vista .table > tfoot > tr > td {
+  font-family: var(--z-font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.reportes-vista .table > tfoot > tr > td.font-mono,
+.reportes-vista .table > tfoot > tr > td.num {
+  font-family: var(--z-font-mono, "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.reportes-vista .table > tfoot > tr > td.num-neg {
+  color: #B42318;
+}
+
+.reportes-vista .reportes-tabla-conteo {
+  background-color: #FFFFFF;
+  border-top: 1px solid #E1E6EF;
+  color: #5B6678;
+  font-size: 0.8125rem;
+  padding: 0.625rem 1rem;
+}
+
+@media (max-width: 575px) {
+  .reportes-vista [data-filtros] button[type="submit"] {
     width: 100%;
   }
 }
