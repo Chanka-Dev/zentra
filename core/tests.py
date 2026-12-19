@@ -134,9 +134,10 @@ class AutenticacionYDashboardTests(TestCase):
         respuesta = self.client.get(reverse("dashboard"))
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "Contable")
+        self.assertContains(respuesta, "Operaciones")
+        self.assertContains(respuesta, "Punto de venta (POS)")
         self.assertContains(respuesta, "Cartera")
         self.assertContains(respuesta, "Cuentas por cobrar/pagar")
-        self.assertNotContains(respuesta, "Punto de venta")
         self.assertNotContains(respuesta, "Usuarios y permisos")
 
     def test_menu_filtra_modulos_para_rol_consulta(self):
@@ -146,10 +147,11 @@ class AutenticacionYDashboardTests(TestCase):
         respuesta = self.client.get(reverse("dashboard"))
 
         self.assertContains(respuesta, "Dashboard")
+        self.assertContains(respuesta, "Operaciones")
+        self.assertContains(respuesta, "Punto de venta (POS)")
         self.assertContains(respuesta, "Contabilidad")
         self.assertContains(respuesta, "Reportes")
         self.assertContains(respuesta, "Balance general")
-        self.assertNotContains(respuesta, "Punto de venta")
         self.assertNotContains(respuesta, "Usuarios y permisos")
 
     def test_menu_completo_para_superusuario(self):
@@ -175,6 +177,10 @@ class AutenticacionYDashboardTests(TestCase):
                 for modulo in (
                     "Dashboard",
                     "Empresa",
+                    "Operaciones",
+                    "Punto de venta (POS)",
+                    "Compras",
+                    "Inventario y Kardex",
                     "Cartera",
                     "Clientes y proveedores",
                     "Cuentas por cobrar/pagar",
@@ -772,6 +778,9 @@ class IntegracionGeneralPermisosTests(TestCase):
             "dashboard",
             "empresa_info",
             "usuarios_lista",
+            "operaciones:pos",
+            "operaciones:compras",
+            "operaciones:inventario",
             "cartera:terceros",
             "cartera:cuentas",
             "cuentas:plan_cuentas",
@@ -787,6 +796,9 @@ class IntegracionGeneralPermisosTests(TestCase):
         self.assertNotContains(resp_consulta, reverse("empresa_info"))
         self.assertNotContains(resp_consulta, reverse("usuarios_lista"))
         for url_name in (
+            "operaciones:pos",
+            "operaciones:compras",
+            "operaciones:inventario",
             "cartera:terceros",
             "cartera:cuentas",
             "cuentas:plan_cuentas",
@@ -799,6 +811,9 @@ class IntegracionGeneralPermisosTests(TestCase):
     def test_rutas_integradas_respetan_roles(self):
         rutas_html_lectura = (
             "dashboard",
+            "operaciones:pos",
+            "operaciones:compras",
+            "operaciones:inventario",
             "cartera:terceros",
             "cartera:cuentas",
             "cuentas:plan_cuentas",
@@ -828,4 +843,11 @@ class IntegracionGeneralPermisosTests(TestCase):
         resp = self.client.get(reverse("libros:diario"))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'id="contabilidadSubmenu"')
+        self.assertContains(resp, 'class="collapse app-submenu show"')
+
+    def test_submenu_operaciones_se_abre_en_pos(self):
+        self.client.force_login(self.contador)
+        resp = self.client.get(reverse("operaciones:pos"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'id="operacionesSubmenu"')
         self.assertContains(resp, 'class="collapse app-submenu show"')

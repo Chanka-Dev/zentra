@@ -9,6 +9,7 @@ urlpatterns = [
     path("libros/", include(("libros.urls", "libros"), namespace="libros")),
     path("cartera/", include(("cartera.urls", "cartera"), namespace="cartera")),
     path("reportes/", include(("reportes.urls", "reportes"), namespace="reportes")),
+    path("operaciones/", include(("operaciones.urls", "operaciones"), namespace="operaciones")),
 ]
 
 handler500 = "core.views.server_error"
