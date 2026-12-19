@@ -51,3 +51,29 @@ Dado que la defensa del módulo se adelantó al **21 de diciembre de 2026**, el 
 2. **18 de diciembre:** `P-13` (reportes simples de comprobantes y movimientos), `P-14` (integración general de menú, URLs y permisos) y cierre límite de la prórroga `K-10`.
 3. **19 de diciembre (congelamiento funcional):** `A-08` (interfaz de Reportes con Chart.js — ya desbloqueada con `F-09`), `C-08`, `C-09`, `J-09`, `J-10`, `K-11`, `K-12`.
 4. **20–21 de diciembre:** ajustes finales, regresión (`K-13`), paquete de 8 entregables (`J-12`), cierre `v1.0` (`P-16`) y defensa (`P-20`, `S-03`).
+
+## 4. Seguimiento posterior al cierre (corte: 19 de diciembre de 2026)
+
+La sección 2 conserva los riesgos tal como se registraron al cierre del 16 de diciembre. Los siguientes cambios posteriores están verificados en GitHub y no alteran aquel registro histórico:
+
+| PR | Entrega integrada | Resultado posterior |
+|---|---|---|
+| [#37](https://github.com/Chanka-Dev/zentra/pull/37) | `P-19 | S2`: borrador del acta de cierre y retrospectiva del Sprint 2 | Integrado en `main` el 17 dic; consolidado en este archivo |
+| [#38](https://github.com/Chanka-Dev/zentra/pull/38) | `A-07`: interfaz de Libro diario y Libro mayor | Integrada en `main` el 18 dic |
+| [#39](https://github.com/Chanka-Dev/zentra/pull/39) | `C-05`: ajustes de login y páginas 404/500 | Integrada en `main` el 18 dic |
+| [#40](https://github.com/Chanka-Dev/zentra/pull/40) | `P-13` y `P-14`: reportes de comprobantes/movimientos e integración | Integrada en `main` el 18 dic |
+| [#41](https://github.com/Chanka-Dev/zentra/pull/41) | `C-06` y `C-07`: estilos de reportes e impresión y plantilla de presentación | Integrada en `main` el 18 dic |
+| [#42](https://github.com/Chanka-Dev/zentra/pull/42) | `K-09` y `K-10`: cartera y limpieza del menú | Integrada en `main` el 18 dic |
+| [#43](https://github.com/Chanka-Dev/zentra/pull/43) | Compras, POS e inventario PEPS/Kardex | Integrada en `main` el 18 dic |
+| [#44](https://github.com/Chanka-Dev/zentra/pull/44) | `A-08`: interfaz de reportes | Abierta al corte; no contar como integrada |
+| [#45](https://github.com/Chanka-Dev/zentra/pull/45) | `J-09`: manual de usuario con capturas | Abierta al corte; no contar como integrada |
+
+El seguimiento se limita al estado de ramas y PRs; no sustituye la actualización del tablero por las personas autorizadas.
+
+## 5. Balance retrospectivo basado en evidencia
+
+- **Se logró:** la rama principal recibió interfaces contables, reportes, cartera y operaciones mediante PRs revisables; se mantuvo el trabajo trazable por entregas.
+- **Quedó como arrastre:** algunas tareas previstas para Sprint 2 se integraron después de su fecha de cierre. La tabla de seguimiento registra la fecha real sin reescribir el estado histórico del día 16.
+- **Mejora para el siguiente ciclo:** contrastar el tablero con PRs integrados y registrar oportunamente bloqueos, responsables y resultados de regresión.
+
+Estas observaciones se derivan de fechas y estados verificables del repositorio. No se atribuyen frases ni acuerdos de una reunión cuya minuta de asistencia no está disponible en este archivo.

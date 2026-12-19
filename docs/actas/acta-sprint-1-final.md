@@ -60,3 +60,7 @@
 ## 4. Trazabilidad de J-04 | S1 (actualización al 14 de diciembre de 2026)
 
 La tarjeta **J-04 | S1** corresponde al registro de la revisión y retrospectiva de Sprint 1 contenido en esta acta. La tabla de la sección 2 conserva el estado histórico al 10 de diciembre; no representa el estado actual de la tarea. Al 14 de diciembre, Paddock muestra J-04 | S1 en **Revisión de Código**, pendiente de aprobación para su cierre. Este archivo es la ubicación del acta; no se crea una copia separada para J-04.
+
+### Seguimiento posterior
+
+El **PR #29** que enlaza esta acta con la entrega `J-04 | S1` fue integrado en `main` el 14/12/2026. Esto confirma la integración del documento en el repositorio; no implica por sí solo que se haya actualizado el estado de la tarjeta en Paddock.
