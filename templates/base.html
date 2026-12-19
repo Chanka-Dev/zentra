@@ -69,6 +69,36 @@
           {% endif %}
           {% if user.is_superuser or user.rol == "admin" or user.rol == "contador" or user.rol == "consulta" %}
             <button
+              class="nav-link text-white text-start app-nav-toggle{% if request.resolver_match.namespace != 'operaciones' %} collapsed{% endif %}"
+              type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#operacionesSubmenu"
+              aria-expanded="{% if request.resolver_match.namespace == 'operaciones' %}true{% else %}false{% endif %}"
+              aria-controls="operacionesSubmenu"
+            >
+              <i class="bi bi-shop me-2" aria-hidden="true"></i>Operaciones
+              <i class="bi bi-chevron-down ms-auto app-nav-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="collapse app-submenu{% if request.resolver_match.namespace == 'operaciones' %} show{% endif %}" id="operacionesSubmenu">
+              <a
+                class="nav-link text-white{% if request.resolver_match.url_name == 'pos' %} active{% endif %}"
+                href="{% url 'operaciones:pos' %}"
+                {% if request.resolver_match.url_name == 'pos' %}aria-current="page"{% endif %}
+              >Punto de venta (POS)</a>
+              <a
+                class="nav-link text-white{% if request.resolver_match.url_name == 'compras' %} active{% endif %}"
+                href="{% url 'operaciones:compras' %}"
+                {% if request.resolver_match.url_name == 'compras' %}aria-current="page"{% endif %}
+              >Compras</a>
+              <a
+                class="nav-link text-white{% if request.resolver_match.url_name == 'inventario' %} active{% endif %}"
+                href="{% url 'operaciones:inventario' %}"
+                {% if request.resolver_match.url_name == 'inventario' %}aria-current="page"{% endif %}
+              >Inventario y Kardex</a>
+            </div>
+          {% endif %}
+          {% if user.is_superuser or user.rol == "admin" or user.rol == "contador" or user.rol == "consulta" %}
+            <button
               class="nav-link text-white text-start app-nav-toggle{% if request.resolver_match.namespace != 'cartera' %} collapsed{% endif %}"
               type="button"
               data-bs-toggle="collapse"

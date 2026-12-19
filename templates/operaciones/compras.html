@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Compras – Contable{% endblock %}
+{% block page_title %}Compras{% endblock %}
+
+{% block content %}
+<div
+  id="compras-app"
+  data-puede-editar="{% if puede_editar %}1{% else %}0{% endif %}"
+  data-hoy="{{ hoy }}"
+  data-vencimiento="{{ vencimiento_sugerido }}"
+  data-url-resumen="{% url 'operaciones:compras_resumen' %}"
+  data-url-datos="{% url 'operaciones:compras_datos' %}"
+  data-url-catalogo="{% url 'operaciones:productos_catalogo' %}"
+  data-url-crear="{% url 'operaciones:compra_crear' %}"
+  data-url-detalle-tpl="{% url 'operaciones:compra_detalle' 0 %}"
+  data-url-recibir-tpl="{% url 'operaciones:compra_recibir' 0 %}"
+  data-url-anular-tpl="{% url 'operaciones:compra_anular' 0 %}"
+>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Compras a proveedores</h1>
+      <p class="text-muted small mb-0">Órdenes de compra, recepción a lotes PEPS al costo neto, comprobantes automáticos y cuentas por pagar.</p>
+    </div>
+    {% if puede_editar %}
+    <button type="button" id="btn-nueva-compra" class="btn btn-primary">
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nueva compra
+    </button>
+    {% endif %}
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Compras recibidas</div>
+          <div class="h4 fw-bold mb-0 text-success" id="kpi-comp-recibidas">0</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Pendientes de recepción</div>
+          <div class="h4 fw-bold mb-0 text-warning" id="kpi-comp-pendientes">0</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Total comprado</div>
+          <div class="h4 fw-bold mb-0 text-primary" id="kpi-comp-total">Bs 0,00</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Compras a crédito</div>
+          <div class="h4 fw-bold mb-0 text-info" id="kpi-comp-credito">0</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-2">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label for="filtro-estado-compra" class="form-label small mb-1">Estado</label>
+          <select id="filtro-estado-compra" class="form-select form-select-sm">
+            <option value="">Todos</option>
+            <option value="pendiente">Pendiente</option>
+            <option value="recibida">Recibida</option>
+            <option value="anulada">Anulada</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <div class="table-responsive">
+        <table id="tabla-compras" class="table table-hover align-middle w-100">
+          <thead>
+            <tr>
+              <th>Número</th>
+              <th>Fecha</th>
+              <th>Proveedor</th>
+              <th>Factura</th>
+              <th>Condición</th>
+              <th class="text-end">Total (Bs)</th>
+              <th>Comprobante</th>
+              <th>Estado</th>
+              <th class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Nueva Compra -->
+<div class="modal fade" id="modalCompra" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl">
+    <form id="form-compra" class="modal-content" novalidate>
+      <div class="modal-header">
+        <h2 class="modal-title h5">Registrar nueva compra</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
+            <label for="compra-proveedor" class="form-label">Proveedor *</label>
+            <select id="compra-proveedor" class="form-select" required>
+              <option value="">Selecciona un proveedor</option>
+              {% for prov in proveedores %}
+                <option value="{{ prov.id }}">{{ prov.nombre }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label for="compra-fecha" class="form-label">Fecha *</label>
+            <input type="date" id="compra-fecha" class="form-control" value="{{ hoy }}" required>
+          </div>
+          <div class="col-md-3">
+            <label for="compra-factura" class="form-label">N° Factura</label>
+            <input type="text" id="compra-factura" class="form-control" maxlength="50" placeholder="Opcional">
+          </div>
+          <div class="col-md-3">
+            <label for="compra-condicion" class="form-label">Condición de pago</label>
+            <select id="compra-condicion" class="form-select">
+              <option value="contado">Contado</option>
+              <option value="credito">Crédito (crea CxP)</option>
+            </select>
+          </div>
+          <div class="col-md-3" id="grupo-compra-metodo">
+            <label for="compra-metodo" class="form-label">Método de pago</label>
+            <select id="compra-metodo" class="form-select">
+              <option value="efectivo">Efectivo (Caja)</option>
+              <option value="transferencia">Transferencia (Banco)</option>
+              <option value="cheque">Cheque (Banco)</option>
+              <option value="otro">Otro (Banco)</option>
+            </select>
+          </div>
+          <div class="col-md-3 d-none" id="grupo-compra-vencimiento">
+            <label for="compra-vencimiento" class="form-label">Vencimiento CxP *</label>
+            <input type="date" id="compra-vencimiento" class="form-control" value="{{ vencimiento_sugerido }}">
+          </div>
+          <div class="col-md-3 d-flex align-items-end">
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" id="compra-con-factura" checked>
+              <label class="form-check-label" for="compra-con-factura">Con factura (IVA 13%)</label>
+            </div>
+          </div>
+          <div class="col-md-3 d-flex align-items-end">
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" id="compra-recibir-ahora" checked>
+              <label class="form-check-label" for="compra-recibir-ahora">Recibir y contabilizar ahora</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h3 class="h6 mb-0">Detalle de productos</h3>
+          <button type="button" id="btn-agregar-linea-compra" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Agregar línea
+          </button>
+        </div>
+        <div class="table-responsive mb-3">
+          <table class="table table-bordered align-middle mb-0" id="tabla-lineas-compra">
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th>Cantidad</th>
+                <th>Costo Unit. Bruto (Bs)</th>
+                <th>Caducidad (opc.)</th>
+                <th class="text-end">Subtotal</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div class="row justify-content-end">
+          <div class="col-md-4">
+            <div class="border rounded p-3 bg-light">
+              <div class="d-flex justify-content-between small mb-1">
+                <span>Neto a inventario:</span>
+                <strong id="compra-resumen-neto">Bs 0,00</strong>
+              </div>
+              <div class="d-flex justify-content-between small mb-1">
+                <span>Crédito Fiscal IVA (13%):</span>
+                <strong id="compra-resumen-iva">Bs 0,00</strong>
+              </div>
+              <hr class="my-2">
+              <div class="d-flex justify-content-between">
+                <span class="fw-bold">Total compra:</span>
+                <strong class="text-primary" id="compra-resumen-total">Bs 0,00</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="mt-3">
+          <label for="compra-observaciones" class="form-label small">Observaciones</label>
+          <input type="text" id="compra-observaciones" class="form-control form-control-sm" maxlength="500">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar compra</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Detalle Compra -->
+<div class="modal fade" id="modalDetalleCompra" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="detalle-compra-titulo">Detalle de compra</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body" id="detalle-compra-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Anular Compra -->
+<div class="modal fade" id="modalAnularCompra" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form id="form-anular-compra" class="modal-content" novalidate>
+      <div class="modal-header">
+        <h2 class="modal-title h5">Anular compra</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="anular-compra-id">
+        <p class="small text-muted">Compra: <strong id="anular-compra-label"></strong></p>
+        <div class="mb-3">
+          <label for="anular-compra-motivo" class="form-label">Motivo de anulación *</label>
+          <input type="text" id="anular-compra-motivo" class="form-control" maxlength="255" required>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-danger">Confirmar anulación</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modulos/compras.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Punto de venta (POS) – Contable{% endblock %}
+{% block page_title %}Punto de venta (POS){% endblock %}
+
+{% block content %}
+<div
+  id="pos-app"
+  data-puede-editar="{% if puede_editar %}1{% else %}0{% endif %}"
+  data-hoy="{{ hoy }}"
+  data-vencimiento="{{ vencimiento_sugerido }}"
+  data-url-catalogo="{% url 'operaciones:productos_catalogo' %}"
+  data-url-ventas-datos="{% url 'operaciones:ventas_datos' %}"
+  data-url-registrar="{% url 'operaciones:venta_registrar' %}"
+  data-url-detalle-tpl="{% url 'operaciones:venta_detalle' 0 %}"
+  data-url-anular-tpl="{% url 'operaciones:venta_anular' 0 %}"
+>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Punto de venta (POS)</h1>
+      <p class="text-muted small mb-0">Ventas con descuento PEPS automático, asiento contable cuadrado (IVA/IT/CMV) y cuentas por cobrar.</p>
+    </div>
+  </div>
+
+  <ul class="nav nav-tabs mb-3" id="tabsPos" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="tab-pos-caja-btn" data-bs-toggle="tab" data-bs-target="#tab-pos-caja" type="button" role="tab">
+        <i class="bi bi-cart3 me-1" aria-hidden="true"></i>Caja / Nueva venta
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="tab-pos-historial-btn" data-bs-toggle="tab" data-bs-target="#tab-pos-historial" type="button" role="tab">
+        <i class="bi bi-receipt me-1" aria-hidden="true"></i>Historial de ventas
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <div class="tab-pane fade show active" id="tab-pos-caja" role="tabpanel">
+      <div class="row g-3">
+        <!-- Catálogo -->
+        <div class="col-lg-7">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                <input type="text" id="pos-buscar-producto" class="form-control" placeholder="Buscar producto por código, nombre o categoría...">
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="row g-2" id="pos-catalogo"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Carrito y cobro -->
+        <div class="col-lg-5">
+          <form id="form-pos-venta" class="card border-0 shadow-sm h-100" novalidate>
+            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+              <span class="fw-semibold"><i class="bi bi-bag-check me-1" aria-hidden="true"></i>Detalle de venta</span>
+              <button type="button" id="btn-pos-limpiar" class="btn btn-outline-secondary btn-sm">Vaciar</button>
+            </div>
+            <div class="card-body d-flex flex-column gap-3">
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0" id="tabla-pos-carrito">
+                  <thead>
+                    <tr>
+                      <th>Producto</th>
+                      <th>Cant.</th>
+                      <th>Precio</th>
+                      <th class="text-end">Subtotal</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+
+              <div class="row g-2">
+                <div class="col-md-6">
+                  <label for="pos-fecha" class="form-label small mb-1">Fecha *</label>
+                  <input type="date" id="pos-fecha" class="form-control form-control-sm" value="{{ hoy }}" required>
+                </div>
+                <div class="col-md-6">
+                  <label for="pos-condicion" class="form-label small mb-1">Condición</label>
+                  <select id="pos-condicion" class="form-select form-select-sm">
+                    <option value="contado">Contado</option>
+                    <option value="credito">Crédito (crea CxC)</option>
+                  </select>
+                </div>
+                <div class="col-12">
+                  <label for="pos-cliente" class="form-label small mb-1">Cliente <span id="pos-cliente-req" class="text-muted">(opcional en contado)</span></label>
+                  <select id="pos-cliente" class="form-select form-select-sm">
+                    <option value="">Consumidor final</option>
+                    {% for cli in clientes %}
+                      <option value="{{ cli.id }}">{{ cli.nombre }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-md-6" id="grupo-pos-metodo">
+                  <label for="pos-metodo" class="form-label small mb-1">Método de pago</label>
+                  <select id="pos-metodo" class="form-select form-select-sm">
+                    <option value="efectivo">Efectivo (Caja)</option>
+                    <option value="qr">QR (Banco)</option>
+                    <option value="transferencia">Transferencia (Banco)</option>
+                    <option value="tarjeta">Tarjeta (Banco)</option>
+                    <option value="otro">Otro (Banco)</option>
+                  </select>
+                </div>
+                <div class="col-md-6 d-none" id="grupo-pos-vencimiento">
+                  <label for="pos-vencimiento" class="form-label small mb-1">Vencimiento CxC *</label>
+                  <input type="date" id="pos-vencimiento" class="form-control form-control-sm" value="{{ vencimiento_sugerido }}">
+                </div>
+                <div class="col-12">
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="pos-con-factura" checked>
+                    <label class="form-check-label small" for="pos-con-factura">Con factura (Débito Fiscal IVA 13% + IT 3%)</label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="border rounded p-3 bg-light mt-auto">
+                <div class="d-flex justify-content-between small mb-1">
+                  <span>Ingreso neto:</span>
+                  <strong id="pos-resumen-neto">Bs 0,00</strong>
+                </div>
+                <div class="d-flex justify-content-between small mb-1">
+                  <span>Débito Fiscal IVA (13%):</span>
+                  <strong id="pos-resumen-iva">Bs 0,00</strong>
+                </div>
+                <div class="d-flex justify-content-between small mb-1">
+                  <span>Impuesto a las Transacciones IT (3%):</span>
+                  <strong id="pos-resumen-it">Bs 0,00</strong>
+                </div>
+                <hr class="my-2">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold">TOTAL A COBRAR</span>
+                  <span class="h5 fw-bold text-primary mb-0" id="pos-resumen-total">Bs 0,00</span>
+                </div>
+              </div>
+
+              {% if puede_editar %}
+              <button type="submit" id="btn-pos-confirmar" class="btn btn-primary w-100">
+                <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Confirmar venta y contabilizar
+              </button>
+              {% else %}
+              <div class="alert alert-info small mb-0">Tu rol es solo de consulta y no permite registrar ventas.</div>
+              {% endif %}
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="tab-pos-historial" role="tabpanel">
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+              <label for="filtro-estado-venta" class="form-label small mb-1">Estado</label>
+              <select id="filtro-estado-venta" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                <option value="completada">Completada</option>
+                <option value="anulada">Anulada</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <div class="table-responsive">
+            <table id="tabla-ventas" class="table table-hover align-middle w-100">
+              <thead>
+                <tr>
+                  <th>Número</th>
+                  <th>Fecha</th>
+                  <th>Cliente</th>
+                  <th>Condición</th>
+                  <th class="text-end">Total (Bs)</th>
+                  <th class="text-end">Costo PEPS</th>
+                  <th>Comprobante</th>
+                  <th>Estado</th>
+                  <th class="text-end">Acciones</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Detalle Venta -->
+<div class="modal fade" id="modalDetalleVenta" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="detalle-venta-titulo">Detalle de venta</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body" id="detalle-venta-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Anular Venta -->
+<div class="modal fade" id="modalAnularVenta" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form id="form-anular-venta" class="modal-content" novalidate>
+      <div class="modal-header">
+        <h2 class="modal-title h5">Anular venta</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="anular-venta-id">
+        <div class="alert alert-warning small">Se devolverá el stock a sus lotes PEPS originales y se anulará el comprobante contable asociado.</div>
+        <p class="small text-muted">Venta: <strong id="anular-venta-label"></strong></p>
+        <div class="mb-3">
+          <label for="anular-venta-motivo" class="form-label">Motivo de anulación *</label>
+          <input type="text" id="anular-venta-motivo" class="form-control" maxlength="255" required>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-danger">Confirmar anulación</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modulos/pos.js' %}"></script>
+{% endblock %}

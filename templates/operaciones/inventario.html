@@ -1,0 +1,400 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Inventario y Kardex – Contable{% endblock %}
+{% block page_title %}Inventario y Kardex{% endblock %}
+
+{% block content %}
+<div
+  id="inventario-app"
+  data-puede-editar="{% if puede_editar %}1{% else %}0{% endif %}"
+  data-hoy="{{ hoy }}"
+  data-url-resumen="{% url 'operaciones:inventario_resumen' %}"
+  data-url-productos-datos="{% url 'operaciones:productos_datos' %}"
+  data-url-productos-catalogo="{% url 'operaciones:productos_catalogo' %}"
+  data-url-producto-crear="{% url 'operaciones:producto_crear' %}"
+  data-url-producto-editar-tpl="{% url 'operaciones:producto_editar' 0 %}"
+  data-url-producto-estado-tpl="{% url 'operaciones:producto_estado' 0 %}"
+  data-url-lotes-datos="{% url 'operaciones:lotes_datos' %}"
+  data-url-lote-ingresar="{% url 'operaciones:lote_ingresar' %}"
+  data-url-lote-ajustar-tpl="{% url 'operaciones:lote_ajustar' 0 %}"
+  data-url-lote-merma-tpl="{% url 'operaciones:lote_merma' 0 %}"
+  data-url-kardex-datos="{% url 'operaciones:kardex_datos' %}"
+>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Inventario y Kardex (PEPS)</h1>
+      <p class="text-muted small mb-0">Control de productos, lotes por vencimiento/ingreso, mermas contabilizadas y Kardex valorado.</p>
+    </div>
+    {% if puede_editar %}
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" id="btn-ingresar-lote" class="btn btn-outline-primary">
+        <i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>Ingresar lote
+      </button>
+      <button type="button" id="btn-nuevo-producto" class="btn btn-primary">
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo producto
+      </button>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Productos activos</div>
+          <div class="h4 fw-bold mb-0 text-primary" id="kpi-inv-productos">0</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Valor inventario (PEPS)</div>
+          <div class="h4 fw-bold mb-0 text-success" id="kpi-inv-valor">Bs 0,00</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Productos bajo stock</div>
+          <div class="h4 fw-bold mb-0 text-warning" id="kpi-inv-bajo-stock">0</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small">Por vencer (7 días) / Vencidos</div>
+          <div class="h4 fw-bold mb-0 text-danger" id="kpi-inv-alertas">0 / 0</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <ul class="nav nav-tabs mb-3" id="tabsInventario" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="tab-productos-btn" data-bs-toggle="tab" data-bs-target="#tab-productos" type="button" role="tab">
+        <i class="bi bi-box-seam me-1" aria-hidden="true"></i>Productos y Stock
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="tab-lotes-btn" data-bs-toggle="tab" data-bs-target="#tab-lotes" type="button" role="tab">
+        <i class="bi bi-layers me-1" aria-hidden="true"></i>Lotes PEPS y Alertas
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="tab-kardex-btn" data-bs-toggle="tab" data-bs-target="#tab-kardex" type="button" role="tab">
+        <i class="bi bi-clock-history me-1" aria-hidden="true"></i>Kardex
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <div class="tab-pane fade show active" id="tab-productos" role="tabpanel">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <div class="table-responsive">
+            <table id="tabla-productos" class="table table-hover align-middle w-100">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Nombre</th>
+                  <th>Categoría</th>
+                  <th class="text-end">Stock</th>
+                  <th class="text-end">P. Compra</th>
+                  <th class="text-end">P. Venta</th>
+                  <th class="text-end">Valor PEPS</th>
+                  <th>Estado</th>
+                  <th class="text-end">Acciones</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="tab-lotes" role="tabpanel">
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+              <label for="filtro-alerta-lote" class="form-label small mb-1">Filtrar lotes</label>
+              <select id="filtro-alerta-lote" class="form-select form-select-sm">
+                <option value="">Todos los lotes</option>
+                <option value="activos">Activos con saldo</option>
+                <option value="por_vencer">Próximos a vencer (7 días)</option>
+                <option value="vencidos">Vencidos con saldo</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <div class="table-responsive">
+            <table id="tabla-lotes" class="table table-hover align-middle w-100">
+              <thead>
+                <tr>
+                  <th>Lote</th>
+                  <th>Producto</th>
+                  <th>Origen</th>
+                  <th class="text-end">Saldo / Inicial</th>
+                  <th class="text-end">Costo Neto</th>
+                  <th>Ingreso</th>
+                  <th>Caducidad</th>
+                  <th>Estado</th>
+                  <th class="text-end">Acciones</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="tab-kardex" role="tabpanel">
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-3">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+              <label for="kardex-producto" class="form-label small mb-1">Producto</label>
+              <select id="kardex-producto" class="form-select form-select-sm">
+                <option value="">Todos los productos</option>
+                {% for prod in productos_filtro %}
+                  <option value="{{ prod.id }}">{{ prod.codigo }} – {{ prod.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label for="kardex-tipo" class="form-label small mb-1">Tipo</label>
+              <select id="kardex-tipo" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                <option value="entrada">Entrada</option>
+                <option value="salida">Salida</option>
+                <option value="ajuste_entrada">Ajuste entrada</option>
+                <option value="ajuste_salida">Ajuste salida</option>
+                <option value="merma">Merma</option>
+                <option value="anulacion">Anulación</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label for="kardex-desde" class="form-label small mb-1">Desde</label>
+              <input type="date" id="kardex-desde" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+              <label for="kardex-hasta" class="form-label small mb-1">Hasta</label>
+              <input type="date" id="kardex-hasta" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-3 text-md-end">
+              <button type="button" id="btn-kardex-filtrar" class="btn btn-primary btn-sm">Filtrar</button>
+              <button type="button" id="btn-kardex-limpiar" class="btn btn-outline-secondary btn-sm">Limpiar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <div class="table-responsive">
+            <table id="tabla-kardex" class="table table-hover align-middle w-100">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Tipo</th>
+                  <th>Producto</th>
+                  <th>Lote</th>
+                  <th class="text-end">Cantidad</th>
+                  <th class="text-end">Saldo Lote</th>
+                  <th class="text-end">Costo Unit.</th>
+                  <th class="text-end">Total</th>
+                  <th>Referencia</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Producto -->
+<div class="modal fade" id="modalProducto" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <form id="form-producto" class="modal-content" novalidate>
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="modalProductoTitulo">Nuevo producto</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="prod-id">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label for="prod-codigo" class="form-label">Código *</label>
+            <input type="text" id="prod-codigo" class="form-control" maxlength="30" required>
+          </div>
+          <div class="col-md-8">
+            <label for="prod-nombre" class="form-label">Nombre *</label>
+            <input type="text" id="prod-nombre" class="form-control" maxlength="180" required>
+          </div>
+          <div class="col-md-6">
+            <label for="prod-categoria" class="form-label">Categoría</label>
+            <input type="text" id="prod-categoria" class="form-control" maxlength="80" value="General">
+          </div>
+          <div class="col-md-6">
+            <label for="prod-unidad" class="form-label">Unidad de medida</label>
+            <input type="text" id="prod-unidad" class="form-control" maxlength="20" value="unidad">
+          </div>
+          <div class="col-md-4">
+            <label for="prod-precio-compra" class="form-label">Precio compra ref. (Bs)</label>
+            <input type="number" step="0.01" min="0" id="prod-precio-compra" class="form-control" value="0.00">
+          </div>
+          <div class="col-md-4">
+            <label for="prod-precio-venta" class="form-label">Precio venta (Bs) *</label>
+            <input type="number" step="0.01" min="0.01" id="prod-precio-venta" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <label for="prod-stock-min" class="form-label">Stock mínimo</label>
+            <input type="number" step="0.01" min="0" id="prod-stock-min" class="form-control" value="5.00">
+          </div>
+          <div class="col-12">
+            <label for="prod-descripcion" class="form-label">Descripción</label>
+            <textarea id="prod-descripcion" class="form-control" rows="2"></textarea>
+          </div>
+          <div class="col-12">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="prod-perecedero">
+              <label class="form-check-label" for="prod-perecedero">Producto perecedero (controlar caducidad en lotes)</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar producto</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Ingresar Lote Manual -->
+<div class="modal fade" id="modalLote" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form id="form-lote" class="modal-content" novalidate>
+      <div class="modal-header">
+        <h2 class="modal-title h5">Ingresar lote de inventario</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12">
+            <label for="lote-producto" class="form-label">Producto *</label>
+            <select id="lote-producto" class="form-select" required></select>
+          </div>
+          <div class="col-12">
+            <label for="lote-proveedor" class="form-label">Proveedor (opcional)</label>
+            <select id="lote-proveedor" class="form-select">
+              <option value="">Sin proveedor</option>
+              {% for prov in proveedores %}
+                <option value="{{ prov.id }}">{{ prov.nombre }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label for="lote-cantidad" class="form-label">Cantidad *</label>
+            <input type="number" step="0.01" min="0.01" id="lote-cantidad" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label for="lote-costo" class="form-label">Costo unitario neto (Bs) *</label>
+            <input type="number" step="0.01" min="0" id="lote-costo" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label for="lote-fecha-ingreso" class="form-label">Fecha de ingreso *</label>
+            <input type="date" id="lote-fecha-ingreso" class="form-control" value="{{ hoy }}" required>
+          </div>
+          <div class="col-md-6">
+            <label for="lote-fecha-caducidad" class="form-label">Fecha caducidad</label>
+            <input type="date" id="lote-fecha-caducidad" class="form-control">
+          </div>
+          <div class="col-12">
+            <label for="lote-observacion" class="form-label">Observación</label>
+            <input type="text" id="lote-observacion" class="form-control" maxlength="255" placeholder="Ej: Inventario inicial">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Registrar ingreso</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Ajustar Lote -->
+<div class="modal fade" id="modalAjuste" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form id="form-ajuste" class="modal-content" novalidate>
+      <div class="modal-header">
+        <h2 class="modal-title h5">Ajustar stock del lote</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="ajuste-lote-id">
+        <p class="small text-muted mb-3">Lote: <strong id="ajuste-lote-label"></strong></p>
+        <div class="mb-3">
+          <label for="ajuste-cantidad" class="form-label">Nueva cantidad real *</label>
+          <input type="number" step="0.01" min="0" id="ajuste-cantidad" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label for="ajuste-motivo" class="form-label">Motivo del ajuste *</label>
+          <input type="text" id="ajuste-motivo" class="form-control" maxlength="255" required>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar ajuste</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Registrar Merma -->
+<div class="modal fade" id="modalMerma" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form id="form-merma" class="modal-content" novalidate>
+      <div class="modal-header">
+        <h2 class="modal-title h5">Registrar merma (con asiento contable)</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="merma-lote-id">
+        <div class="alert alert-warning small">
+          Esta acción dará de baja la cantidad indicada y generará automáticamente un comprobante contable de pérdida por merma (cuenta 6.5.1 vs inventario).
+        </div>
+        <p class="small text-muted mb-3">Lote: <strong id="merma-lote-label"></strong></p>
+        <div class="mb-3">
+          <label for="merma-cantidad" class="form-label">Cantidad a dar de baja *</label>
+          <input type="number" step="0.01" min="0.01" id="merma-cantidad" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label for="merma-motivo" class="form-label">Motivo de la merma *</label>
+          <input type="text" id="merma-motivo" class="form-control" maxlength="255" placeholder="Ej: Caducidad o daño" required>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-danger">Registrar merma</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modulos/inventario.js' %}"></script>
+{% endblock %}

@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "libros",
     "cartera",
     "reportes",
+    "operaciones",
 ]
 
 MIDDLEWARE = [
