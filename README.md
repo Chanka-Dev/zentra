@@ -1,18 +1,19 @@
 # Contable — Sistema Web de Gestión Contable
 
 Proyecto integrador de la materia **Diseño Web II** (Ingeniería de Sistemas — UPDS), desarrollado por el equipo **Zentra**.  
-**Docente:** Ing. Cristhian Fabian Saiquita Banda · **Periodo:** 3 al 22 de diciembre de 2026 (23 de diciembre colchón).
+**Docente:** Ing. Cristhian Fabian Saiquita Banda · **Entrega:** 20 de diciembre de 2026 · **Defensa:** lunes 21 de diciembre de 2026.
 
 ## 1. Qué es el proyecto
 
-**Contable** es un sistema web de gestión contable basado en las funcionalidades de MONICA 8.5, organizado en 6 módulos:
+**Contable** es un sistema web de gestión contable basado en las funcionalidades de MONICA 8.5, organizado en 6 módulos contables más un módulo complementario de operaciones comerciales:
 
 1. **Inicio y administración (`core`)**: login/logout, dashboard, información de la empresa, usuarios y roles básicos (`admin`, `contador`, `consulta`).
 2. **Plan de cuentas (`cuentas`)**: código, nombre, descripción, tipo (`Activo`, `Pasivo`, `Patrimonio`, `Ingresos`, `Gastos`), búsqueda AJAX, edición y desactivación.
 3. **Comprobantes contables (`comprobantes`)**: número, fecha, concepto, cuentas, importes Debe y Haber, confirmación con cuadre `Debe == Haber` en servidor y anulación controlada.
 4. **Libros contables (`libros`)**: libro diario (filtro por periodo) y libro mayor (movimientos y saldo acumulado por cuenta).
 5. **Cuentas por cobrar y pagar (`cartera`)**: clientes, proveedores, cuentas por cobrar/pagar, vencimientos, registro de cobros/pagos y estados.
-6. **Reportes (`reportes`)**: balance general, estado de resultados, resumen de ingresos y gastos, reporte de comprobantes y movimientos por cuenta calculados desde las operaciones registradas.
+6. **Reportes (`reportes`)**: 5 pantallas visuales con tablas, filtros y gráficos Chart.js (balance general, estado de resultados, resumen de ingresos y gastos, reporte de comprobantes y movimientos por cuenta) calculados desde las operaciones registradas.
+7. **Operaciones (`operaciones`)**: inventario con lotes **PEPS/FEFO** y Kardex valorado (alertas de bajo stock/vencimiento, ajustes y mermas contabilizadas), compras a proveedores y punto de venta (**POS**) con generación automática de comprobantes cuadrados (`IVA 13%`, `IT 3%`, `CMV` exacto PEPS) y cuentas en cartera (`CxC`/`CxP`).
 
 ---
 
@@ -112,14 +113,22 @@ python manage.py makemigrations --check --dry-run
 python manage.py test
 ```
 
-### 4.6 Entorno de demostración con datos de prueba (`P-15`)
+### 4.6 Entorno de demostración con datos de prueba (`P-15` / `P-16`)
 
-Para levantar la demostración completa desde cero con el caso contable J-05 (plan de cuentas base, cliente/proveedor ficticios y 25 comprobantes cuadrados):
+Para levantar la demostración completa desde cero (caso contable `J-05` con 25 comprobantes cuadrados, cartera de prueba y flujo de operaciones PEPS/Compras/POS):
 
 ```bash
 python manage.py migrate
-python manage.py cargar_datos_contables_prueba
 python manage.py createsuperuser
+python manage.py cargar_datos_contables_prueba
+python manage.py cargar_datos_cartera_prueba
+python manage.py cargar_datos_operaciones_prueba
+```
+
+También está disponible el volcado SQL listo para restaurar en `docs/dump_contable_v1.0.sql` (sin sesiones activas):
+
+```bash
+psql -U contable -d contable -h localhost -p 5434 -f docs/dump_contable_v1.0.sql
 ```
 
 Si se despliega detrás de Nginx bajo una subruta (por ejemplo `/contable`), configurar en `.env`:
@@ -155,7 +164,8 @@ contable/
 ├── comprobantes/            # M3: Comprobantes contables
 ├── libros/                  # M4: Libro diario y libro mayor
 ├── cartera/                 # M5: Clientes, proveedores, cobros y pagos
-├── reportes/                # M6: Reportes y gráficos
+├── reportes/                # M6: Reportes (5 pantallas + APIs JSON + Chart.js)
+├── operaciones/             # Complementario: Inventario PEPS/Kardex, Compras y POS
 ├── templates/               # base.html, core/, y subcarpetas por módulo
 ├── static/
 │   ├── css/contable.css
@@ -261,9 +271,22 @@ window.Contable.enviarJSON(url, datos, "POST", {
 
 ---
 
-## 8. Puntos por confirmar con el docente (`P-06`)
+## 8. Decisiones confirmadas (`P-06`)
 
-- [ ] Confirmar motor de base de datos: PostgreSQL 18 vs. MySQL.
-- [ ] Confirmar obligatoriedad de jQuery.
-- [ ] Confirmar formato de entrega de los 8 entregables.
-- [ ] Confirmar fecha y modalidad exacta de la defensa individual.
+- [x] **Base de datos:** PostgreSQL `18` (sin usar tipos exclusivos para mantener portabilidad).
+- [x] **Frontend:** Bootstrap `5.3.8`, jQuery `3.7.1`, DataTables `2.3.8` y Chart.js `4.6.2` servidos localmente en `static/vendor/`.
+- [x] **Entrega y despliegue:** repositorio GitHub (`Chanka-Dev/zentra`, tag `v1.0`), volcado de BD en `docs/dump_contable_v1.0.sql` y demo en vivo en `http://181.188.171.38/contable`.
+- [x] **Defensa individual:** lunes 21 de diciembre de 2026.
+
+## 9. Checklist de los 8 entregables (`P-16`)
+
+| # | Entregable | Ubicación / Evidencia | Estado |
+|---|---|---|---|
+| 1 | Documento de requerimientos funcionales | `docs/requerimientos/J-03-requerimientos-funcionales.pdf` | Listo |
+| 2 | Prototipo de interfaces (navegable) | Evidencias en rama `mockups-cris` y `docs/[C-03] ...pdf` | Listo |
+| 3 | Diagrama de base de datos | `docs/diagramas/DiagramaClases.png` | Listo |
+| 4 | Código fuente | Repositorio `Chanka-Dev/zentra` (tag `v1.0`) | Listo |
+| 5 | Sistema web funcional | `http://181.188.171.38/contable` (M1–M6 + Operaciones) | Listo |
+| 6 | Base de datos con datos de prueba | `docs/dump_contable_v1.0.sql` + 3 comandos semilla | Listo |
+| 7 | Manual básico de usuario | `docs/manual/J-09-manual-usuario.md` + `docs/manual/capturas/` *(revisar sección 11 Reportes)* | En revisión |
+| 8 | Presentación y demostración | Plantilla en `docs/`, guía de ensayo en `docs/defensa/P-20-guia-defensa-pedro-y-ensayo.md` | Pendiente `J-10`/`J-11` |
