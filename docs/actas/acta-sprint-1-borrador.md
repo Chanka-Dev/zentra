@@ -1,5 +1,9 @@
 # Borrador de Acta – Revisión y Retrospectiva Sprint 1 (Zentra / Contable)
 
+> **Documento histórico supersedido.** La versión consolidada es
+> [`acta-sprint-1-final.md`](acta-sprint-1-final.md); este borrador se conserva como
+> antecedente de la revisión inicial y no debe usarse como acta vigente.
+
 - **Fecha:** 9 de diciembre de 2026
 - **Sprint:** Sprint 1 — Fundamentos (3 al 9 de diciembre de 2026)
 - **Facilitador:** Pedro Antonio López Chumacero (Líder / Scrum Master)
