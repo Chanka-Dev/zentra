@@ -6,7 +6,7 @@
 - **Responsable:** Jhoel Limber Apaza Astoraque
 - **Colaborador de QA:** Cristian
 - **Dependencia:** J-03 — Requerimientos funcionales
-- **Estado:** Casos definidos; ejecución pendiente
+- **Estado:** Ejecución local parcial; 6/38 casos completados
 
 ## 1. Objetivo y alcance
 
@@ -28,7 +28,7 @@ Definir escenarios funcionales para guiar la revisión de los seis módulos cont
 | 2. Plan de cuentas | API de consulta y mantenimiento implementada. La interfaz está en revisión en PR #23. | Probar la API disponible; la prueba por interfaz queda pendiente de integrar la UI. |
 | 3. Comprobantes | API de consulta, creación, edición, confirmación y anulación implementada; existe una suite de pruebas automatizadas. El menú de la aplicación aún no habilita la interfaz del módulo. | Ejecutar los flujos por API en QA; dejar la validación de interfaz pendiente hasta que esté disponible. |
 | 4. Libros contables | Vistas, modelos y rutas del módulo aún son marcadores vacíos. | Casos definidos, pero bloqueados hasta implementar el módulo. |
-| 5. Cuentas por cobrar y pagar | Vistas, modelos y rutas del módulo aún son marcadores vacíos. | Casos definidos, pero bloqueados hasta implementar el módulo. |
+| 5. Cuentas por cobrar y pagar | Se verificaron en QA local flujos de ventas y compras a crédito, cuentas pendientes, cobros y pagos. | Ejecutar los casos restantes de cartera y registrar hallazgos de interfaz. |
 | 6. Reportes | Vistas, modelos y rutas del módulo aún son marcadores vacíos. | Casos definidos, pero bloqueados hasta implementar el módulo. |
 
 La disponibilidad debe volver a verificarse antes de ejecutar QA, porque puede cambiar al integrarse nuevos PR. La dependencia J-03 también debe revisarse contra su versión aprobada.
@@ -245,7 +245,7 @@ La disponibilidad debe volver a verificarse antes de ejecutar QA, porque puede c
 
 **Referencia de requisitos:** J-03, RF-26 a RF-34.
 
-**Disponibilidad:** bloqueado en `main`; las rutas del módulo están vacías.
+**Disponibilidad:** módulo disponible en el entorno QA local; se puede registrar ventas y compras a crédito y consultar la cartera.
 
 ### J07-M5-01 — Registrar venta a crédito
 
@@ -332,8 +332,68 @@ La disponibilidad debe volver a verificarse antes de ejecutar QA, porque puede c
 
 ## 10. Registro de ejecución para Cristian
 
+### 10.1 Ejecución exploratoria en entorno local
+
+Esta ejecución es una revisión preliminar y no equivale a completar ni aprobar individualmente los casos J07.
+
+- **Fecha:** 20/12/2026.
+- **Entorno:** aplicación local en `http://127.0.0.1:8000/`; PostgreSQL 18 en Docker, puerto local `5434`.
+- **Datos:** base preparada con el caso contable J-05. No se registraron credenciales en este documento.
+- **Pruebas automatizadas:** PowerShell: `$env:DB_PORT='5434'; .\.venv\Scripts\python.exe manage.py test --verbosity 1` — 102 pruebas aprobadas (`OK`) en 778.539 segundos; comprobación del sistema Django sin problemas. La suite utilizó una base de pruebas temporal.
+- **Recorrido de interfaz:** dashboard, empresa, usuarios, plan de cuentas, comprobantes, libros diario y mayor, cartera y reportes respondieron HTTP 200 con sesión iniciada.
+- **Comprobación de datos:** el libro diario mostró 25 comprobantes y los libros/reportes mostraron totales Debe y Haber de Bs 287.520,00.
+- **Alcance pendiente:** la exploración no cubrió todos los pasos de los casos, incluidos roles, entradas inválidas, creación/edición/anulación, datos vacíos y exportación PDF. Los casos aprobados se registran por separado en la sección 10.3.
+
+### 10.2 Incidencia observada
+
+| Referencia | Resultado | Fecha | Evidencia o incidencia |
+|---|---|---|---|
+| Hallazgo exploratorio del dashboard (relacionado con J07-M1-04) | Fallido | 20/12/2026 | La plantilla `templates/core/dashboard.html` establece el contenedor del gráfico con estilo en línea de 300 px. La política CSP `style-src 'self'` de `core/middleware.py` bloquea ese estilo: el navegador registra un error y el contenedor queda en 150 px. Reproducir iniciando sesión y abriendo `/`. Corregir moviendo las reglas a una hoja CSS externa y repetir la comprobación. No se creó un issue en GitHub durante esta ejecución local. |
+| K11-02 — prefijo de moneda duplicado en Compras y POS (relacionado con J07-M5-01 y J07-M5-02) | Fallido | 20/12/2026 | En Compras y POS los importes se muestran como `Bs Bs 36,00` y `Bs Bs 58,00`. En `static/js/modulos/compras.js` y `static/js/modulos/pos.js` se antepone `Bs ` al resultado de `Contable.moneda`, que ya incluye el símbolo por defecto. El defecto es de presentación; los importes registrados en cartera se muestran correctamente. Issue remoto no creado. |
+
+### 10.3 Registro formal por caso
+
+Ejecución manual en la base aislada `contable_qa_k11`, aplicación local `http://127.0.0.1:8001/`, con el usuario de prueba de rol contador. Fecha: 20/12/2026. Los resultados aprobados corresponden a la ejecución de todos los pasos descritos para cada caso.
+
 | Caso | Resultado (Aprobado/Fallido/Bloqueado/Pendiente) | Fecha | Evidencia o incidencia |
 |---|---|---|---|
-| | Pendiente | | |
+| J07-M1-01 | Pendiente | | |
+| J07-M1-02 | Pendiente | | |
+| J07-M1-03 | Pendiente | | |
+| J07-M1-04 | Pendiente | | |
+| J07-M1-05 | Pendiente | | |
+| J07-M1-06 | Pendiente | | |
+| J07-M1-07 | Pendiente | | |
+| J07-M1-08 | Pendiente | | |
+| J07-M2-01 | Pendiente | | |
+| J07-M2-02 | Pendiente | | |
+| J07-M2-03 | Pendiente | | |
+| J07-M2-04 | Pendiente | | |
+| J07-M2-05 | Pendiente | | |
+| J07-M2-06 | Pendiente | | |
+| J07-M3-01 | Pendiente | | |
+| J07-M3-02 | Pendiente | | |
+| J07-M3-03 | Pendiente | | |
+| J07-M3-04 | Pendiente | | |
+| J07-M3-05 | Pendiente | | |
+| J07-M3-06 | Pendiente | | |
+| J07-M3-07 | Pendiente | | |
+| J07-M3-08 | Pendiente | | |
+| J07-M4-01 | Pendiente | | |
+| J07-M4-02 | Pendiente | | |
+| J07-M4-03 | Pendiente | | |
+| J07-M4-04 | Pendiente | | |
+| J07-M4-05 | Pendiente | | |
+| J07-M5-01 | Aprobado | 20/12/2026 | POS: venta a crédito de Bs 58,00 a Cliente ficticio J-05. Se generó `CXC-VTA-2026-00003`, con saldo Bs 58,00 y vencimiento 19/01/2027. |
+| J07-M5-02 | Aprobado | 20/12/2026 | Compras: `COMP-2026-00003`, recibida y contabilizada por Bs 36,00. Se generó `CXP-COMP-2026-00003` para Alimentos Andinos S.A., saldo Bs 36,00 y vencimiento 19/01/2027. |
+| J07-M5-03 | Aprobado | 20/12/2026 | En Cartera se filtraron las obligaciones por Cliente ficticio J-05 y Alimentos Andinos S.A. Los saldos pendientes asociados suman Bs 3.672,00 para el cliente y Bs 4.488,00 para el proveedor; el saldo de proveedor coincide con el resumen de CxP. |
+| J07-M5-04 | Aprobado | 20/12/2026 | Cartera: se registraron cobros parciales y finales de una CxC (Bs 400,00 y Bs 600,00) y pagos parciales y finales de una CxP (Bs 2.500,00 y Bs 5.500,00); se verificó la actualización de saldos y estados. |
+| J07-M5-05 | Aprobado | 20/12/2026 | Se revisaron obligaciones con vencimiento futuro y vencido: la CxC de Distribuidora Illimani con vencimiento 22/12/2026 aparece Parcial; la de 10/12/2026 aparece Vencida. El filtro y el KPI de vencidas identificaron una cuenta. |
+| J07-M5-06 | Aprobado | 20/12/2026 | Se consultaron los historiales de cobros y pagos de las obligaciones probadas en J07-M5-04; los movimientos aparecen en el historial correspondiente a cada tipo. |
+| J07-M6-01 | Pendiente | | |
+| J07-M6-02 | Pendiente | | |
+| J07-M6-03 | Pendiente | | |
+| J07-M6-04 | Pendiente | | |
+| J07-M6-05 | Pendiente | | |
 
-Crear una fila por cada ID de caso (J07-M1-01 a J07-M6-05). Los casos de los módulos 4, 5 y 6 se mantienen `Bloqueados` hasta que sus funcionalidades estén implementadas. El caso M1-08 y las pruebas de interfaz de M2 se mantienen pendientes de integrar sus PR correspondientes.
+Asignar `Aprobado` solo después de ejecutar todos los pasos y verificar el resultado esperado. Determinar `Bloqueado` según la disponibilidad actual de la funcionalidad.
