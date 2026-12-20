@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Resumen de ingresos y gastos – Contable{% endblock %}
+{% block page_title %}Resumen de ingresos y gastos{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/reportes.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="reportes-vista" data-reporte="resumen-ingresos-gastos" data-url-datos="{{ url_api }}">
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Resumen de ingresos y gastos</h1>
+    <p class="text-muted small mb-0">Consulta los totales y la evolución mensual del periodo.</p>
+  </div>
+  <form data-filtros class="card card-body mb-4">
+    <div class="row g-3 align-items-end">
+      <div class="col-12 col-md-4">
+        <label class="form-label" for="fecha_desde">Fecha desde</label>
+        <input class="form-control" type="date" id="fecha_desde" name="fecha_desde" required>
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label" for="fecha_hasta">Fecha hasta</label>
+        <input class="form-control" type="date" id="fecha_hasta" name="fecha_hasta" required>
+      </div>
+      <div class="col-12 col-md-4">
+        <button class="btn btn-primary" type="submit">
+          <i class="bi bi-search me-1" aria-hidden="true"></i>Consultar
+        </button>
+      </div>
+    </div>
+  </form>
+  <div data-estado class="alert alert-info reportes-alerta" role="status" aria-live="polite">
+    <i class="bi bi-info-circle" aria-hidden="true"></i><span>Cargando reporte…</span>
+  </div>
+  <div data-resultados hidden></div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modulos/reportes.js' %}"></script>
+{% endblock %}
