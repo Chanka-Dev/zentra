@@ -39,7 +39,7 @@
 - **Integrado en `main` (`v1.0`):** Módulos `M1`–`M6` completos + módulo complementario `Operaciones` (`PR #43`), interfaz visual de Reportes (`PR #44`), manual de usuario con 11 capturas (`PR #45`) y actas consolidadas (`PR #46`).
 - **Calidad técnica:** `ruff check .` limpio, sin migraciones pendientes y suite automatizada Django en verde en local y en CI.
 - **Pendientes del equipo antes de la defensa del 21/12:**
-  - Jhoel: actualizar sección 11 (Reportes) + capturas en `J-09`, completar `J-10` (presentación), `J-11` (guion), `J-12` (checklist final) y datos de asistencia del acta `J-04 | S3`.
+  - Jhoel: J-11 cuenta con el [guion grupal de demostración y preguntas](J-11-guion-demostracion-y-preguntas.md). Las diapositivas finales externas (`J-10`) y los datos de asistencia del acta `J-04 | S3` deben confirmarse por separado.
   - Cristian: concluir QA funcional (`K-11`), responsive (`K-12`) y regresión (`K-13`) sobre la versión final con Reportes.
   - Cecilia: pulido visual (`C-08`) y capturas faltantes de Reportes (`C-09`).
   - Andy: revisión responsive (`A-09`), limpieza JS y defensa (`A-10`).
