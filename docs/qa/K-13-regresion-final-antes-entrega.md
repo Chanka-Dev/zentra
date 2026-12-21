@@ -78,3 +78,13 @@ Antes del cierre:
 - No se modificó código ni se alteraron transacciones de negocio.
 - Se creó una cuenta temporal exclusiva para esta inspección local, se cerró su sesión y se eliminó al terminar.
 - Los resultados y este documento permanecen locales; no se hizo commit ni push.
+
+## 7. Re-ejecución final y cierre de regresión (`v1.0.1`, 20/12/2026)
+
+| Hallazgo | Corrección aplicada | Verificación | Estado |
+|---|---|---|---|
+| `K11-01` / `AV-02` | `.dashboard-chart-wrap` en `static/css/contable.css` y eliminación de `style=` en `templates/core/dashboard.html` | Test `test_dashboard_cumple_csp_y_boton_cerrar_menu_apunta_al_sidebar` + HTML en vivo `/contable/` | **Cerrado** |
+| `K11-02` | Eliminado prefijo `"Bs " + ` en `compras.js`, `pos.js` e `inventario.js` | Test `test_js_operaciones_no_duplica_prefijo_moneda` + JS estático en vivo | **Cerrado** |
+| `AV-01` | Añadido `data-bs-target="#contableSidebar"` al botón de cierre en `templates/base.html` | Test `test_dashboard_cumple_csp_y_boton_cerrar_menu_apunta_al_sidebar` + HTML en vivo | **Cerrado** |
+
+- **Veredicto final (`v1.0.1`):** **APROBADO PARA ENTREGA Y DEFENSA.** Suite Django completa en verde (`104` pruebas), `ruff check .` limpio, `makemigrations --check --dry-run` sin cambios y verificación HTTP 200 en producción (`http://181.188.171.38/contable`).

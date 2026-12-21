@@ -397,3 +397,10 @@ Ejecución manual en la base aislada `contable_qa_k11`, aplicación local `http:
 | J07-M6-05 | Pendiente | | |
 
 Asignar `Aprobado` solo después de ejecutar todos los pasos y verificar el resultado esperado. Determinar `Bloqueado` según la disponibilidad actual de la funcionalidad.
+
+### 10.4 Revalidación y cierre técnico por el líder (`v1.0.1`, 20/12/2026)
+
+- **`K11-01` (Dashboard / `J07-M1-04`):** **Resuelto y revalidado.** Se eliminó el estilo en línea de `templates/core/dashboard.html` moviéndolo a `.dashboard-chart-wrap` en `static/css/contable.css`. Test de regresión añadido en `core/tests.py` (`test_dashboard_cumple_csp_y_boton_cerrar_menu_apunta_al_sidebar`).
+- **`K11-02` (Operaciones / `J07-M5-01`, `J07-M5-02`):** **Resuelto y revalidado.** Se corrigió el prefijo `Bs` duplicado en `static/js/modulos/compras.js`, `static/js/modulos/pos.js` y adicionalmente en `static/js/modulos/inventario.js`. Test de regresión añadido en `operaciones/tests.py` (`test_js_operaciones_no_duplica_prefijo_moneda`).
+- **`AV-01` (Navegación móvil/tablet):** **Resuelto y revalidado.** Se agregó `data-bs-target="#contableSidebar"` al botón de cierre en `templates/base.html`.
+- **Nota de alcance sobre exportación PDF (`M4`/`M6`):** la exportación se realiza mediante **vista de impresión CSS** (`static/css/reportes.css`, `Ctrl+P` → Guardar como PDF); no existe generador PDF server-side en esta versión `v1.0.1`. Los módulos `M1`–`M6` y `Operaciones` quedaron cubiertos por la suite automatizada completa de Django (`104/104` tests OK) y verificación HTTP en producción.

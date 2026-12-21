@@ -443,6 +443,17 @@ class OperacionesIntegracionTests(TestCase):
             self.assertNotIn("https://", html)
             self.assertIn("/contable/operaciones/", html)
 
+    def test_js_operaciones_no_duplica_prefijo_moneda(self):
+        from pathlib import Path
+
+        from django.conf import settings
+
+        for archivo in ("inventario.js", "compras.js", "pos.js"):
+            ruta = Path(settings.BASE_DIR) / "static" / "js" / "modulos" / archivo
+            contenido = ruta.read_text(encoding="utf-8")
+            self.assertNotIn('"Bs " + Contable.moneda', contenido, msg=archivo)
+            self.assertIn("Contable.moneda(v, tipo)", contenido, msg=archivo)
+
     def test_comando_seed_operaciones_idempotente(self):
         call_command("cargar_datos_operaciones_prueba")
         prods_1 = Producto.objects.count()

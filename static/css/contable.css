@@ -865,3 +865,8 @@ header.navbar :where(a, button):focus-visible {
     width: 100%;
   }
 }
+
+.dashboard-chart-wrap {
+  position: relative;
+  height: 300px;
+}

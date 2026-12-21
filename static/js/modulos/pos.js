@@ -15,7 +15,7 @@
 
   const urlPorId = (tpl, id) => String(tpl).replace(/\/0\//, "/" + id + "/");
   const esc = (valor) => $("<div>").text(valor == null ? "" : String(valor)).html();
-  const moneda = (v) => "Bs " + Contable.moneda(v);
+  const moneda = (v, tipo) => Contable.moneda(v, tipo);
 
   const modalDetalle = new bootstrap.Modal(document.getElementById("modalDetalleVenta"));
   const modalAnular = new bootstrap.Modal(document.getElementById("modalAnularVenta"));

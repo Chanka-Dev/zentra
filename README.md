@@ -275,18 +275,20 @@ window.Contable.enviarJSON(url, datos, "POST", {
 
 - [x] **Base de datos:** PostgreSQL `18` (sin usar tipos exclusivos para mantener portabilidad).
 - [x] **Frontend:** Bootstrap `5.3.8`, jQuery `3.7.1`, DataTables `2.3.8` y Chart.js `4.6.2` servidos localmente en `static/vendor/`.
-- [x] **Entrega y despliegue:** repositorio GitHub (`Chanka-Dev/zentra`, tag `v1.0`), volcado de BD en `docs/dump_contable_v1.0.sql` y demo en vivo en `http://181.188.171.38/contable`.
+- [x] **Entrega y despliegue:** repositorio GitHub (`Chanka-Dev/zentra`, tag `v1.0.1`), volcado de BD en `docs/dump_contable_v1.0.sql` y demo en vivo en `http://181.188.171.38/contable`.
 - [x] **Defensa individual:** lunes 21 de diciembre de 2026.
 
-## 9. Checklist de los 8 entregables (`P-16`)
+## 9. Checklist de los 8 entregables (`P-16` / `J-12`)
+
+Ver el detalle completo con enlaces verificados en [`docs/ENTREGA-8-ENTREGABLES-CHECKLIST.md`](docs/ENTREGA-8-ENTREGABLES-CHECKLIST.md).
 
 | # | Entregable | Ubicación / Evidencia | Estado |
 |---|---|---|---|
 | 1 | Documento de requerimientos funcionales | `docs/requerimientos/J-03-requerimientos-funcionales.pdf` | Listo |
-| 2 | Prototipo de interfaces (navegable) | Evidencias en rama `mockups-cris` y `docs/[C-03] ...pdf` | Listo |
+| 2 | Prototipo de interfaces (navegable) | Evidencias en rama `mockups-cris`, `docs/[C-03] ...pdf` y `docs/qa/capturas/K-12/` | Listo |
 | 3 | Diagrama de base de datos | `docs/diagramas/DiagramaClases.png` | Listo |
-| 4 | Código fuente | Repositorio `Chanka-Dev/zentra` (tag `v1.0`) | Listo |
-| 5 | Sistema web funcional | `http://181.188.171.38/contable` (M1–M6 + Operaciones) | Listo |
+| 4 | Código fuente | Repositorio `Chanka-Dev/zentra` (tag `v1.0.1`) | Listo |
+| 5 | Sistema web funcional | `http://181.188.171.38/contable` (M1–M6 + Operaciones, fixes QA aplicados) | Listo |
 | 6 | Base de datos con datos de prueba | `docs/dump_contable_v1.0.sql` + 3 comandos semilla | Listo |
-| 7 | Manual básico de usuario | `docs/manual/J-09-manual-usuario.md` + `docs/manual/capturas/` *(revisar sección 11 Reportes)* | En revisión |
-| 8 | Presentación y demostración | Plantilla en `docs/`, guía de ensayo en `docs/defensa/P-20-guia-defensa-pedro-y-ensayo.md` | Pendiente `J-10`/`J-11` |
+| 7 | Manual básico de usuario | `docs/manual/J-09-manual-usuario.md` + 16 capturas en `docs/manual/capturas/` | Listo |
+| 8 | Presentación y demostración | Plantilla `C-07`, guía `P-20`, guía `K-14` *(externo: `J-10`/`J-11`)* | Parcial |

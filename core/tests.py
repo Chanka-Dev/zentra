@@ -851,3 +851,25 @@ class IntegracionGeneralPermisosTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'id="operacionesSubmenu"')
         self.assertContains(resp, 'class="collapse app-submenu show"')
+
+    def test_dashboard_cumple_csp_y_boton_cerrar_menu_apunta_al_sidebar(self):
+        PlanCuenta.objects.get_or_create(
+            codigo="9.9.9.01",
+            defaults={
+                "nombre": "Cuenta CSP Test",
+                "tipo_cuenta": TipoCuentaChoices.ACTIVO,
+                "subtipo": "detalle",
+                "nivel": 4,
+                "acepta_movimientos": True,
+                "activa": True,
+                "naturaleza": "deudora",
+            },
+        )
+        self.client.force_login(self.contador)
+        resp = self.client.get(reverse("dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode()
+        self.assertIn('class="dashboard-chart-wrap"', html)
+        self.assertNotIn(" style=", html)
+        self.assertIn('data-bs-dismiss="offcanvas"', html)
+        self.assertIn('data-bs-target="#contableSidebar"', html)
