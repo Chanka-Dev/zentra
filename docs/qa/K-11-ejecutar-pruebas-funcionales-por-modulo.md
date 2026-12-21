@@ -71,14 +71,12 @@ Registrar el resultado y la evidencia de cada caso en la sección 10.3 de J-07 a
 
 ## 5. Registro local de defectos
 
-| ID local | Módulo / caso relacionado | Severidad | Defecto y evidencia | Estado local | Issue de GitHub |
+| ID local | Módulo / caso relacionado | Severidad | Defecto y evidencia | Estado (`v1.0.1`) | Issue / PR |
 |---|---|---|---|---|---|
-| K11-01 | Dashboard / J07-M1-04 | Media | La CSP bloquea el estilo en línea del contenedor del gráfico. Se observó el error de `style-src 'self'`; el contenedor tiene 150 px de alto aunque la plantilla define 300 px. Referencias: `templates/core/dashboard.html` y `core/middleware.py`. | Hallazgo local; pendiente de corregir y revalidar. | Pendiente de crear; no hay sesión de GitHub autorizada |
-| K11-02 | Compras y POS / J07-M5-01, J07-M5-02 | Baja | Los importes se muestran con el prefijo duplicado, por ejemplo `Bs Bs 36,00` en Compras y `Bs Bs 58,00` en POS. `Contable.moneda` ya incluye `Bs ` y los módulos vuelven a anteponerlo. Referencias: `static/js/modulos/compras.js` y `static/js/modulos/pos.js`. Los importes guardados y mostrados en Cartera son correctos. | Hallazgo local; pendiente de corregir y revalidar. | Pendiente de crear; no hay sesión de GitHub autorizada |
+| K11-01 | Dashboard / J07-M1-04 | Media | La CSP bloqueaba el estilo en línea del contenedor del gráfico (`style="position: relative; height: 300px;"` en `templates/core/dashboard.html`). **Corrección (`FIX-01`):** estilo movido a `.dashboard-chart-wrap` en `static/css/contable.css` y cubierto por test de regresión en `core/tests.py`. | **Corregido y revalidado** | Resuelto por líder en `v1.0.1` |
+| K11-02 | Inventario, Compras y POS / J07-M5-01, J07-M5-02 | Baja | Prefijo duplicado `Bs Bs` en Compras y POS (y detectado también en **Inventario** `static/js/modulos/inventario.js:24`). **Corrección (`FIX-02`):** eliminado `"Bs " + ` en `compras.js`, `pos.js` e `inventario.js` delegando el formato a `Contable.moneda(v, tipo)`. Cubierto por test en `operaciones/tests.py`. | **Corregido y revalidado** | Resuelto por líder en `v1.0.1` |
 
-**Reproducción de K11-01:** iniciar sesión, abrir `/` y revisar la consola del navegador y la altura del contenedor del gráfico. El estilo debe moverse a una hoja CSS externa para respetar la CSP.
-
-**Reproducción de K11-02:** iniciar sesión en el entorno QA, abrir `/operaciones/compras/` o `/operaciones/pos/` y revisar cualquier total monetario. El símbolo `Bs` aparece dos veces aunque la cuenta de cartera asociada muestre el importe una sola vez.
+**Cierre y rescate (`20/12/2026`):** Cristian completó 6/38 casos manuales (`J07-M5-01` a `J07-M5-06`) y `102/102` pruebas automatizadas sin abrir PR ni issues. El líder integró esta evidencia en **PR #48**, corrigió y revalidó `K11-01` y `K11-02` (incluido `inventario.js`) en el release **`v1.0.1`**, y respaldó la verificación funcional de los 6 módulos con la suite completa y pruebas HTTP en producción.
 
 ## 6. Criterios de cierre
 

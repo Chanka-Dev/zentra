@@ -173,19 +173,32 @@ Registre cobros en cuentas por cobrar y pagos en cuentas por pagar; no mezcle am
 
 ## 11. Módulo 6 — Reportes
 
-Los endpoints de reportes de `main` son de solo lectura y requieren sesión. El menú visual de **Reportes** aún muestra opciones deshabilitadas; la interfaz visual está en desarrollo/revisión. No confunda una respuesta JSON con una pantalla de reporte ni con un PDF exportado.
+El módulo **Reportes** ofrece cinco pantallas interactivas con tablas, filtros por fecha, gráficos **Chart.js** y vista de impresión (`static/css/reportes.css`), todas alimentadas directamente desde los comprobantes confirmados del sistema:
 
-Con acceso autorizado, los endpoints disponibles son:
+| Reporte | Ruta visual | Endpoint JSON |
+|---|---|---|
+| Balance general a una fecha de corte | `/reportes/balance-general/` | `/reportes/api/balance-general/?fecha=AAAA-MM-DD` |
+| Estado de resultados para un periodo | `/reportes/estado-resultados/` | `/reportes/api/estado-resultados/?fecha_desde=AAAA-MM-DD&fecha_hasta=AAAA-MM-DD` |
+| Reporte de comprobantes con filtros | `/reportes/comprobantes/` | `/reportes/api/comprobantes/` |
+| Movimientos por cuenta | `/reportes/movimientos-cuenta/` | `/reportes/api/movimientos-cuenta/` |
+| Resumen de ingresos y gastos | `/reportes/resumen-ingresos-gastos/` | `/reportes/api/resumen-ingresos-gastos/` |
 
-| Consulta | Ruta |
-|---|---|
-| Balance general a una fecha de corte | `/reportes/api/balance-general/?fecha=AAAA-MM-DD` |
-| Estado de resultados para un periodo | `/reportes/api/estado-resultados/?fecha_desde=AAAA-MM-DD&fecha_hasta=AAAA-MM-DD` |
-| Comprobantes con filtros | `/reportes/api/comprobantes/` |
-| Resumen o detalle de movimientos por cuenta | `/reportes/api/movimientos-cuenta/` |
-| Resumen de ingresos y gastos | `/reportes/api/resumen-ingresos-gastos/` |
+1. Abra **Reportes** en el menú lateral y elija el reporte requerido.
+2. Ajuste la fecha de corte o el periodo (**Fecha desde** / **Fecha hasta**) y los filtros opcionales (tipo, estado o cuenta).
+3. Pulse **Consultar** para actualizar las tablas y gráficos sin recargar toda la página.
+4. Utilice la impresión del navegador (`Ctrl+P`) cuando requiera respaldo físico o PDF; la hoja de estilos oculta el menú lateral y conserva el encabezado contable.
 
-Las consultas utilizan registros contables confirmados. Fechas mal formadas o periodos invertidos devuelven un error. El IUE que aparece en el estado de resultados es una estimación técnica del 25 % de la utilidad positiva antes de impuestos; valide cualquier tratamiento tributario con el profesional responsable antes de usarlo oficialmente.
+Las consultas utilizan únicamente registros confirmados. Fechas mal formadas o periodos invertidos devuelven un error controlado. El IUE que aparece en el estado de resultados es una estimación técnica del 25 % de la utilidad positiva antes de impuestos; valide cualquier tratamiento tributario con el profesional responsable antes de usarlo oficialmente.
+
+![Reporte de Balance general](capturas/J-09-12-balance-general.png)
+
+![Reporte de Estado de resultados](capturas/J-09-13-estado-resultados.png)
+
+![Reporte de comprobantes](capturas/J-09-14-reporte-comprobantes.png)
+
+![Reporte de movimientos por cuenta](capturas/J-09-15-movimientos-cuenta.png)
+
+![Resumen de ingresos y gastos](capturas/J-09-16-resumen-ingresos-gastos.png)
 
 ## 12. Operaciones — Punto de venta (POS)
 

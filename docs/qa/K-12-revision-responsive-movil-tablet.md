@@ -98,8 +98,8 @@ Cada hallazgo debe tener un ID secuencial (`AV-01`, `AV-02`, …), una captura y
 
 | ID | Vista / ruta | Dispositivo | Hallazgo | Severidad | Ajuste propuesto | Responsable | Estado | Evidencia |
 |---|---|---|---|---|---|---|---|---|
-| AV-01 | Navegación del layout autenticado (reproducido en `/`) | Móvil 360/390 y tablet 768 | El botón «Cerrar menú» no cierra el menú lateral; permanece la clase `show` y se registra `TypeError: Cannot read properties of undefined (reading 'backdrop')`. Reproducido en los tres anchos. | Media | Revisar el cierre del offcanvas y verificar botón, backdrop y estado del menú. | Andy | Abierto | [menú abierto en 360](./capturas/K-12/dashboard-360-menu-abierto.png) |
-| AV-02 | Dashboard (`/`) — relacionado con K11-01 | Móvil 360 | El gráfico se presenta en un canvas de 279 × 150 px aunque la plantilla espera 300 px de alto; además, la CSP bloquea el estilo en línea. Es el mismo hallazgo visual ya registrado en K11-01, no un issue nuevo. | Media | Corregir y revalidar junto con K11-01; mover el estilo a CSS permitido por la CSP y comprobar el tamaño en móvil/tablet. | Andy | Abierto | [Dashboard 360](./capturas/K-12/dashboard-360.png) · [K-11](./K-11-ejecutar-pruebas-funcionales-por-modulo.md) |
+| AV-01 | Navegación del layout autenticado (reproducido en `/`) | Móvil 360/390 y tablet 768 | El botón «Cerrar menú» no cerraba el menú lateral `.offcanvas-lg` y registraba `TypeError` de Bootstrap (`backdrop`). | Media | Añadido `data-bs-target="#contableSidebar"` al botón `btn-close` en `templates/base.html` y test en `core/tests.py` (`FIX-03`). | Pedro (rescate) | **Verificado** | [menú abierto en 360](./capturas/K-12/dashboard-360-menu-abierto.png) |
+| AV-02 | Dashboard (`/`) — relacionado con K11-01 | Móvil 360 | El gráfico caía a 150 px porque la CSP bloqueaba el estilo en línea de 300 px. | Media | Movido a `.dashboard-chart-wrap` en `static/css/contable.css` y cubierto por test en `core/tests.py` (`FIX-01`). | Pedro (rescate) | **Verificado** | [Dashboard 360](./capturas/K-12/dashboard-360.png) · [K-11](./K-11-ejecutar-pruebas-funcionales-por-modulo.md) |
 
 Estados posibles: `Abierto`, `En corrección`, `Resuelto`, `Verificado`.
 
@@ -122,8 +122,8 @@ Para marcar la tarea `K-12`/`A-09` como cerrada se requiere:
 
 | Rol | Nombre | Estado | Fecha |
 |---|---|---|---|
-| QA responsive (`K-12`) | Cristian | Revisión preliminar; cierre pendiente | 20/12/2026 |
-| Revisión responsive frontend (`A-09`) | Andy | Pendiente de revisión y validación | |
+| QA responsive (`K-12`) | Cristian | Capturas de 19 vistas (360/390/768 px) y detección de `AV-01`/`AV-02` | 20/12/2026 |
+| Rescate y cierre técnico (`K-12` / `A-09`) | Pedro (líder) | `AV-01` y `AV-02` corregidos, verificados con tests y desplegados en `v1.0.1` | 20/12/2026 |
 
 ## 6. Referencias
 
