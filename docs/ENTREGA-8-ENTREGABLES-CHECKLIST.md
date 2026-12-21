@@ -18,7 +18,7 @@
 | 5 | Sistema web funcional | `http://181.188.171.38/contable` | **Listo** | Módulos M1–M6 + Inventario PEPS/Kardex, Compras y POS en vivo; defectos QA `K11-01`, `K11-02` y `AV-01` corregidos. |
 | 6 | Base de datos con datos de prueba | [`docs/dump_contable_v1.0.sql`](dump_contable_v1.0.sql) + comandos semilla | **Listo** | Incluye `cargar_datos_contables_prueba`, `cargar_datos_cartera_prueba` y `cargar_datos_operaciones_prueba`. |
 | 7 | Manual básico de usuario | [`docs/manual/J-09-manual-usuario.md`](manual/J-09-manual-usuario.md) + 16 capturas en [`docs/manual/capturas/`](manual/capturas/) | **Listo** | Sección 11 (**Reportes**) actualizada y 5 capturas `J-09-12..16` agregadas en `v1.0.1`. |
-| 8 | Presentación y demostración | Plantilla en `docs/` (`C-07`), guía de defensa de Pedro [`docs/defensa/P-20-guia-defensa-pedro-y-ensayo.md`](defensa/P-20-guia-defensa-pedro-y-ensayo.md) y de Cristian [`docs/defensa/K-14-defensa-individual-cristian.md`](defensa/K-14-defensa-individual-cristian.md) | **Parcial** | Faltan las diapositivas finales externas (`J-10`) y guion grupal (`J-11`) a cargo de Jhoel. |
+| 8 | Presentación y demostración | Plantilla en `docs/` (`C-07`), guías de defensa [`docs/defensa/`](defensa/) y [guion J-11](defensa/J-11-guion-demostracion-y-preguntas.md) | **Parcial** | El guion grupal J-11 está documentado. Las diapositivas finales externas (`J-10`) siguen pendientes; confirmar también el ensayo y el enlace real a Figma antes de la exposición. |
 
 ---
 
