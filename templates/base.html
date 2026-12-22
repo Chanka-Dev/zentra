@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="{% static 'css/zentra-theme.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/datatables/dataTables.bootstrap5.min.css' %}">
-  <link rel="stylesheet" href="{% static 'css/contable.css' %}">
+  <link rel="stylesheet" href="{% static 'css/contable.css' %}?v=1.0.4">
   {% block extra_css %}{% endblock %}
 </head>
 <body class="{% block body_class %}bg-light min-vh-100{% endblock %}" data-dt-lang="{% static 'vendor/datatables/es-ES.json' %}">
@@ -195,6 +195,16 @@
                 href="{% url 'reportes:resumen_ingresos_gastos' %}"
                 {% if request.resolver_match.url_name == 'resumen_ingresos_gastos' %}aria-current="page"{% endif %}
               >Resumen de ingresos y gastos</a>
+              <a
+                class="nav-link text-white{% if request.resolver_match.url_name == 'iva' %} active{% endif %}"
+                href="{% url 'reportes:iva' %}"
+                {% if request.resolver_match.url_name == 'iva' %}aria-current="page"{% endif %}
+              >Reporte IVA (13%)</a>
+              <a
+                class="nav-link text-white{% if request.resolver_match.url_name == 'it' %} active{% endif %}"
+                href="{% url 'reportes:it' %}"
+                {% if request.resolver_match.url_name == 'it' %}aria-current="page"{% endif %}
+              >Reporte IT (3%)</a>
             </div>
           {% endif %}
 

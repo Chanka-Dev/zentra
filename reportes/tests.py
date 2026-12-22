@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from cartera.models import Cliente, Proveedor
 from comprobantes.models import (
     Comprobante,
     ComprobanteLinea,
@@ -15,6 +16,7 @@ from comprobantes.models import (
     TipoComprobanteChoices,
 )
 from cuentas.models import NaturalezaCuentaChoices, PlanCuenta, TipoCuentaChoices
+from operaciones.models import Compra, EstadoCompraChoices, EstadoVentaChoices, Venta
 
 Usuario = get_user_model()
 
@@ -54,6 +56,8 @@ class ReportesVistasTests(TestCase):
             "resumen_ingresos_gastos_json",
             ("fecha_desde", "fecha_hasta"),
         ),
+        ("iva", "iva_json", ("mes", "anio")),
+        ("it", "it_json", ("mes", "anio")),
     )
 
     def test_paginas_reportes_permiten_roles_lectura_y_conectan_sus_apis(self):
@@ -108,6 +112,10 @@ class ReportesVistasTests(TestCase):
                             respuesta,
                             f'data-url-cuentas="{reverse("comprobantes:cuentas_json")}"',
                         )
+                    if pagina in ("iva", "it"):
+                        anio_actual = respuesta.context["anio_actual"]
+                        self.assertContains(respuesta, f'value="{anio_actual}" selected')
+                        self.assertContains(respuesta, f">{anio_actual}</option>")
 
     def test_pagina_reporte_rechaza_rol_no_autorizado(self):
         usuario = Usuario.objects.create_user(
@@ -607,3 +615,164 @@ class ReportesApiTests(TestCase):
         self.assertEqual(fila_perdida["saldo"], "-100.00")
         self.assertEqual(cuerpo["total_pasivo_mas_patrimonio_y_resultado"], "400.00")
         self.assertTrue(cuerpo["balance_verificacion"])
+
+    def test_reporte_iva_debito_credito_saldos_y_validaciones(self):
+        cliente = Cliente.objects.create(codigo="CLI-IVA-1", nombre="Cliente IVA")
+        proveedor = Proveedor.objects.create(codigo="PRV-IVA-1", nombre="Proveedor IVA")
+
+        # Venta facturada completada (incluye en débito fiscal)
+        Venta.objects.create(
+            numero="VTA-2026-90001",
+            correlativo=90001,
+            gestion=2026,
+            cliente=cliente,
+            fecha=date(2026, 12, 10),
+            con_factura=True,
+            subtotal_neto=Decimal("870.00"),
+            debito_fiscal_iva=Decimal("130.00"),
+            impuesto_it=Decimal("30.00"),
+            total=Decimal("1000.00"),
+            estado=EstadoVentaChoices.COMPLETADA,
+            creado_por=self.usuario,
+        )
+        # Venta sin factura y venta anulada (no deben entrar)
+        Venta.objects.create(
+            numero="VTA-2026-90002",
+            correlativo=90002,
+            gestion=2026,
+            cliente=cliente,
+            fecha=date(2026, 12, 11),
+            con_factura=False,
+            subtotal_neto=Decimal("500.00"),
+            total=Decimal("500.00"),
+            estado=EstadoVentaChoices.COMPLETADA,
+            creado_por=self.usuario,
+        )
+        Venta.objects.create(
+            numero="VTA-2026-90003",
+            correlativo=90003,
+            gestion=2026,
+            cliente=cliente,
+            fecha=date(2026, 12, 12),
+            con_factura=True,
+            debito_fiscal_iva=Decimal("65.00"),
+            impuesto_it=Decimal("15.00"),
+            total=Decimal("500.00"),
+            estado=EstadoVentaChoices.ANULADA,
+            creado_por=self.usuario,
+        )
+        # Compra recibida con factura (crédito fiscal menor -> saldo a pagar)
+        Compra.objects.create(
+            numero="COMP-2026-90001",
+            correlativo=90001,
+            gestion=2026,
+            proveedor=proveedor,
+            fecha=date(2026, 12, 15),
+            numero_factura="FAC-100",
+            con_factura=True,
+            subtotal_neto=Decimal("435.00"),
+            credito_fiscal_iva=Decimal("65.00"),
+            total=Decimal("500.00"),
+            estado=EstadoCompraChoices.RECIBIDA,
+            creado_por=self.usuario,
+        )
+        # Compra pendiente y anulada (excluidas)
+        Compra.objects.create(
+            numero="COMP-2026-90002",
+            correlativo=90002,
+            gestion=2026,
+            proveedor=proveedor,
+            fecha=date(2026, 12, 16),
+            con_factura=True,
+            credito_fiscal_iva=Decimal("26.00"),
+            total=Decimal("200.00"),
+            estado=EstadoCompraChoices.PENDIENTE,
+            creado_por=self.usuario,
+        )
+
+        # Mes con saldo a pagar
+        resp = self.client.get(reverse("reportes:iva_json"), {"mes": 12, "anio": 2026})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual(body["debito_fiscal"]["total"], "130.00")
+        self.assertEqual(body["credito_fiscal"]["total"], "65.00")
+        self.assertEqual(body["saldo_iva"], "65.00")
+        self.assertEqual(body["tipo_saldo"], "a_pagar")
+        self.assertEqual(len(body["debito_fiscal"]["data"]), 1)
+        self.assertEqual(len(body["credito_fiscal"]["data"]), 1)
+
+        # Compra adicional en noviembre para validar saldo a favor
+        Compra.objects.create(
+            numero="COMP-2026-90003",
+            correlativo=90003,
+            gestion=2026,
+            proveedor=proveedor,
+            fecha=date(2026, 11, 10),
+            numero_factura="FAC-NOV",
+            con_factura=True,
+            subtotal_neto=Decimal("174.00"),
+            credito_fiscal_iva=Decimal("26.00"),
+            total=Decimal("200.00"),
+            estado=EstadoCompraChoices.RECIBIDA,
+            creado_por=self.usuario,
+        )
+        resp_favor = self.client.get(reverse("reportes:iva_json"), {"mes": 11, "anio": 2026})
+        self.assertEqual(resp_favor.status_code, 200)
+        body_favor = resp_favor.json()
+        self.assertEqual(body_favor["saldo_iva"], "-26.00")
+        self.assertEqual(body_favor["saldo_iva_absoluto"], "26.00")
+        self.assertEqual(body_favor["tipo_saldo"], "a_favor")
+
+        # Periodo inválido
+        resp_err = self.client.get(reverse("reportes:iva_json"), {"mes": 13, "anio": 1990})
+        self.assertEqual(resp_err.status_code, 400)
+        self.assertIn("mes", resp_err.json()["errores"])
+        self.assertIn("anio", resp_err.json()["errores"])
+
+    def test_reporte_it_calcula_acumulado_y_excluye_anuladas_o_sin_factura(self):
+        cliente = Cliente.objects.create(codigo="CLI-IT-1", nombre="Cliente IT")
+        Venta.objects.create(
+            numero="VTA-2026-91001",
+            correlativo=91001,
+            gestion=2026,
+            cliente=cliente,
+            fecha=date(2026, 12, 8),
+            con_factura=True,
+            subtotal_neto=Decimal("870.00"),
+            debito_fiscal_iva=Decimal("130.00"),
+            impuesto_it=Decimal("30.00"),
+            total=Decimal("1000.00"),
+            estado=EstadoVentaChoices.COMPLETADA,
+            creado_por=self.usuario,
+        )
+        Venta.objects.create(
+            numero="VTA-2026-91002",
+            correlativo=91002,
+            gestion=2026,
+            cliente=cliente,
+            fecha=date(2026, 12, 9),
+            con_factura=False,
+            impuesto_it=Decimal("0.00"),
+            total=Decimal("400.00"),
+            estado=EstadoVentaChoices.COMPLETADA,
+            creado_por=self.usuario,
+        )
+        Venta.objects.create(
+            numero="VTA-2026-91003",
+            correlativo=91003,
+            gestion=2026,
+            cliente=cliente,
+            fecha=date(2026, 12, 10),
+            con_factura=True,
+            impuesto_it=Decimal("15.00"),
+            total=Decimal("500.00"),
+            estado=EstadoVentaChoices.ANULADA,
+            creado_por=self.usuario,
+        )
+
+        resp = self.client.get(reverse("reportes:it_json"), {"mes": 12, "anio": 2026})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual(body["totales"]["transacciones"], 1)
+        self.assertEqual(body["totales"]["base_imponible"], "1000.00")
+        self.assertEqual(body["totales"]["it_acumulado"], "30.00")

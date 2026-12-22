@@ -15,6 +15,7 @@
   data-url-registrar="{% url 'operaciones:venta_registrar' %}"
   data-url-detalle-tpl="{% url 'operaciones:venta_detalle' 0 %}"
   data-url-anular-tpl="{% url 'operaciones:venta_anular' 0 %}"
+  data-url-cliente-crear="{% url 'cartera:cliente_crear' %}"
 >
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
@@ -91,12 +92,19 @@
                 </div>
                 <div class="col-12">
                   <label for="pos-cliente" class="form-label small mb-1">Cliente <span id="pos-cliente-req" class="text-muted">(opcional en contado)</span></label>
-                  <select id="pos-cliente" class="form-select form-select-sm">
-                    <option value="">Consumidor final</option>
-                    {% for cli in clientes %}
-                      <option value="{{ cli.id }}">{{ cli.nombre }}</option>
-                    {% endfor %}
-                  </select>
+                  <div class="input-group input-group-sm">
+                    <select id="pos-cliente" class="form-select form-select-sm">
+                      <option value="">Consumidor final</option>
+                      {% for cli in clientes %}
+                        <option value="{{ cli.id }}">{{ cli.nombre }}</option>
+                      {% endfor %}
+                    </select>
+                    {% if puede_editar %}
+                    <button type="button" id="btn-pos-nuevo-cliente" class="btn btn-outline-primary" title="Registrar nuevo cliente">
+                      <i class="bi bi-person-plus me-1" aria-hidden="true"></i>Nuevo
+                    </button>
+                    {% endif %}
+                  </div>
                 </div>
                 <div class="col-md-6" id="grupo-pos-metodo">
                   <label for="pos-metodo" class="form-label small mb-1">Método de pago</label>
@@ -210,6 +218,66 @@
   </div>
 </div>
 
+<!-- Modal Nuevo Cliente Rápido (POS) -->
+<div class="modal fade" id="modalNuevoClientePos" tabindex="-1" aria-labelledby="modalNuevoClientePosTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <form id="form-pos-nuevo-cliente" class="modal-content" novalidate>
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="modalNuevoClientePosTitulo">
+          <i class="bi bi-person-plus me-1" aria-hidden="true"></i>Nuevo cliente rápido
+        </h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div id="pos-cli-errores" class="alert alert-danger small d-none" role="alert"></div>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label for="pos-cli-codigo" class="form-label small mb-1">Código *</label>
+            <input type="text" id="pos-cli-codigo" class="form-control form-control-sm font-mono" maxlength="30" required>
+          </div>
+          <div class="col-md-4">
+            <label for="pos-cli-tipo" class="form-label small mb-1">Tipo *</label>
+            <select id="pos-cli-tipo" class="form-select form-select-sm">
+              <option value="persona" selected>Persona natural</option>
+              <option value="empresa">Empresa</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label for="pos-cli-nit" class="form-label small mb-1">NIT</label>
+            <input type="text" id="pos-cli-nit" class="form-control form-control-sm" maxlength="20">
+          </div>
+          <div class="col-md-8">
+            <label for="pos-cli-nombre" class="form-label small mb-1">Nombre / Razón social *</label>
+            <input type="text" id="pos-cli-nombre" class="form-control form-control-sm" maxlength="180" required>
+          </div>
+          <div class="col-md-4">
+            <label for="pos-cli-ci" class="form-label small mb-1">CI</label>
+            <input type="text" id="pos-cli-ci" class="form-control form-control-sm" maxlength="30">
+          </div>
+          <div class="col-md-6">
+            <label for="pos-cli-telefono" class="form-label small mb-1">Teléfono</label>
+            <input type="text" id="pos-cli-telefono" class="form-control form-control-sm" maxlength="32">
+          </div>
+          <div class="col-md-6">
+            <label for="pos-cli-email" class="form-label small mb-1">Correo electrónico</label>
+            <input type="email" id="pos-cli-email" class="form-control form-control-sm">
+          </div>
+          <div class="col-12">
+            <label for="pos-cli-direccion" class="form-label small mb-1">Dirección</label>
+            <input type="text" id="pos-cli-direccion" class="form-control form-control-sm">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" id="btn-pos-guardar-cliente" class="btn btn-primary btn-sm">
+          <i class="bi bi-check2 me-1" aria-hidden="true"></i>Guardar y seleccionar
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- Modal Anular Venta -->
 <div class="modal fade" id="modalAnularVenta" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog">
@@ -237,5 +305,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/modulos/pos.js' %}"></script>
+<script src="{% static 'js/modulos/pos.js' %}?v=1.0.3"></script>
 {% endblock %}

@@ -45,6 +45,22 @@ urlpatterns = [
         ),
         name="resumen_ingresos_gastos",
     ),
+    path(
+        "iva/",
+        views.ReporteView.as_view(
+            template_name="reportes/iva.html",
+            api_url_name="iva_json",
+        ),
+        name="iva",
+    ),
+    path(
+        "it/",
+        views.ReporteView.as_view(
+            template_name="reportes/it.html",
+            api_url_name="it_json",
+        ),
+        name="it",
+    ),
     path("api/balance-general/", views.balance_general_json, name="balance_general_json"),
     path("api/estado-resultados/", views.estado_resultados_json, name="estado_resultados_json"),
     path("api/comprobantes/", views.reporte_comprobantes_json, name="comprobantes_json"),
@@ -58,4 +74,6 @@ urlpatterns = [
         views.resumen_ingresos_gastos_json,
         name="resumen_ingresos_gastos_json",
     ),
+    path("api/iva/", views.reporte_iva_json, name="iva_json"),
+    path("api/it/", views.reporte_it_json, name="it_json"),
 ]

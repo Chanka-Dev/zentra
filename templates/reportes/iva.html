@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Reporte IVA (13%) – Contable{% endblock %}
+{% block page_title %}Reporte IVA{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/reportes.css' %}?v=1.0.4">
+{% endblock %}
+
+{% block content %}
+<section class="reportes-vista" data-reporte="iva" data-url-datos="{{ url_api }}">
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Reporte de IVA (13%)</h1>
+    <p class="text-muted small mb-0">Declaración y liquidación de Débito Fiscal (ventas facturadas) y Crédito Fiscal (compras facturadas recibidas).</p>
+  </div>
+  <form data-filtros class="card card-body mb-4 no-print">
+    <div class="row g-3 align-items-end">
+      <div class="col-12 col-md-3">
+        <label class="form-label" for="iva-mes">Mes</label>
+        <select class="form-select" id="iva-mes" name="mes" required>
+          {% for num, nombre in meses %}
+            <option value="{{ num }}"{% if num == mes_actual %} selected{% endif %}>{{ nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-3">
+        <label class="form-label" for="iva-anio">Año</label>
+        <select class="form-select" id="iva-anio" name="anio" required>
+          {% for anio in anios %}
+            <option value="{{ anio }}"{% if anio == anio_actual %} selected{% endif %}>{{ anio }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-2">
+        <button class="btn btn-primary w-100" type="submit">
+          <i class="bi bi-search me-1" aria-hidden="true"></i>Consultar
+        </button>
+      </div>
+      <div class="col-12 col-md-4 d-flex flex-wrap justify-content-md-end gap-2">
+        <button class="btn btn-outline-secondary btn-sm" type="button" data-accion-imprimir>
+          <i class="bi bi-printer me-1" aria-hidden="true"></i>Imprimir
+        </button>
+        <button class="btn btn-success btn-sm" type="button" data-accion-exportar-csv>
+          <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Exportar CSV
+        </button>
+        <a class="btn btn-outline-primary btn-sm" href="{% url 'reportes:it' %}">
+          <i class="bi bi-percent me-1" aria-hidden="true"></i>Ver IT
+        </a>
+      </div>
+    </div>
+  </form>
+  <div data-estado class="alert alert-info reportes-alerta" role="status" aria-live="polite">
+    <i class="bi bi-info-circle" aria-hidden="true"></i><span>Cargando reporte…</span>
+  </div>
+  <div data-resultados hidden></div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modulos/reportes.js' %}?v=1.0.4"></script>
+{% endblock %}

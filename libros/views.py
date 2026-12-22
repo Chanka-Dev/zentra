@@ -10,7 +10,12 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 from django.views.generic import TemplateView
 
-from comprobantes.models import Comprobante, ComprobanteLinea, EstadoComprobanteChoices
+from comprobantes.models import (
+    Comprobante,
+    ComprobanteLinea,
+    EstadoComprobanteChoices,
+    TipoComprobanteChoices,
+)
 from core.mixins import RolRequeridoMixin, rol_requerido
 from cuentas.models import NaturalezaCuentaChoices, PlanCuenta
 
@@ -25,6 +30,7 @@ class LibroDiarioView(RolRequeridoMixin, TemplateView):
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
         contexto["urls_libros"] = {"diario": reverse("libros:diario_json")}
+        contexto["tipos_comprobante"] = TipoComprobanteChoices.choices
         return contexto
 
 
@@ -71,6 +77,7 @@ def diario_json(request):
 
     valor_desde = request.GET.get("fecha_desde", inicio_mes.isoformat())
     valor_hasta = request.GET.get("fecha_hasta", fin_mes.isoformat())
+    tipo = request.GET.get("tipo", "").strip()
     fecha_desde, error_desde = _fecha_periodo(valor_desde, "fecha_desde")
     fecha_hasta, error_hasta = _fecha_periodo(valor_hasta, "fecha_hasta")
     errores = {}
@@ -78,6 +85,8 @@ def diario_json(request):
         errores["fecha_desde"] = [error_desde]
     if error_hasta:
         errores["fecha_hasta"] = [error_hasta]
+    if tipo and tipo not in TipoComprobanteChoices.values:
+        errores["tipo"] = ["Selecciona un tipo de comprobante válido."]
     if errores:
         return JsonResponse(
             {"ok": False, "errores": errores, "mensaje": "Revisa el periodo solicitado."},
@@ -104,6 +113,8 @@ def diario_json(request):
         .prefetch_related("lineas__cuenta")
         .order_by("fecha", "correlativo", "id")
     )
+    if tipo:
+        comprobantes = comprobantes.filter(tipo=tipo)
     resumen = comprobantes.aggregate(
         total_debe=Sum("total_debe"),
         total_haber=Sum("total_haber"),

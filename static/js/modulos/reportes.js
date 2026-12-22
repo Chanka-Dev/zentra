@@ -4,6 +4,98 @@
     maximumFractionDigits: 2,
   });
   let graficoMensual = null;
+  let ultimosDatosReporte = null;
+  let tipoReporteActual = null;
+
+  function escaparCsv(valor) {
+    return `"${String(valor ?? "").replace(/"/g, '""')}"`;
+  }
+
+  function descargarCsv(nombreArchivo, encabezados, filas) {
+    const lineas = [encabezados.map(escaparCsv).join(",")];
+    filas.forEach((fila) => lineas.push(fila.map(escaparCsv).join(",")));
+    const blob = new Blob(["\uFEFF" + lineas.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const enlace = document.createElement("a");
+    enlace.href = URL.createObjectURL(blob);
+    enlace.download = nombreArchivo;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    URL.revokeObjectURL(enlace.href);
+  }
+
+  function crearTarjetaSeccion(titulo, claseHeader, columnas, filas, filasPie) {
+    const card = crearElemento("section", "card h-100 shadow-sm reporte-seccion-card");
+    const hdr = crearElemento("div", `card-header ${claseHeader}`);
+    hdr.append(crearElemento("h2", "h6 fw-bold mb-0", titulo));
+    const responsive = crearElemento("div", "table-responsive");
+    const tabla = crearElemento("table", "table table-sm table-hover align-middle mb-0");
+    const thead = document.createElement("thead");
+    thead.className = "table-light";
+    const trHead = document.createElement("tr");
+    columnas.forEach((col) => {
+      const th = crearElemento("th", col.clase || "", col.etiqueta);
+      th.scope = "col";
+      trHead.append(th);
+    });
+    thead.append(trHead);
+
+    const tbody = document.createElement("tbody");
+    if (!filas.length) {
+      const trVacio = document.createElement("tr");
+      const tdVacio = crearElemento("td", "text-center text-muted py-3", "Sin movimientos en el periodo.");
+      tdVacio.colSpan = columnas.length;
+      trVacio.append(tdVacio);
+      tbody.append(trVacio);
+    } else {
+      filas.forEach((fila) => {
+        const tr = document.createElement("tr");
+        if (fila._claseFila) tr.className = fila._claseFila;
+        columnas.forEach((col) => {
+          const val = fila[col.campo];
+          const esNeg = col.moneda && Number(val) < 0;
+          const td = document.createElement("td");
+          if (col.clase) td.className = col.clase;
+          if (col.moneda) {
+            td.classList.add("text-end", "font-mono", "num");
+            if (esNeg) td.classList.add("num-neg");
+            td.textContent = importe(val);
+          } else if (col.codigo) {
+            const code = crearElemento("code", "diario-codigo", texto(val));
+            td.append(code);
+          } else if (col.render) {
+            td.append(col.render(fila));
+          } else {
+            td.textContent = texto(val);
+          }
+          tr.append(td);
+        });
+        tbody.append(tr);
+      });
+    }
+
+    const tfoot = document.createElement("tfoot");
+    (filasPie || []).forEach((pie) => {
+      const trPie = document.createElement("tr");
+      trPie.className = pie.clase || "table-light fw-bold";
+      const tdLbl = crearElemento("td", pie.claseEtiqueta || "text-end", pie.etiqueta);
+      tdLbl.colSpan = Math.max(1, columnas.length - 1);
+      const montoNum = Number(pie.valor) || 0;
+      const tdVal = crearElemento(
+        "td",
+        `text-end font-mono num${montoNum < 0 ? " num-neg" : ""}`,
+        `Bs ${importe(montoNum)}`
+      );
+      trPie.append(tdLbl, tdVal);
+      tfoot.append(trPie);
+    });
+
+    tabla.append(thead, tbody);
+    if (filasPie && filasPie.length) tabla.append(tfoot);
+    responsive.append(tabla);
+    card.append(hdr, responsive);
+    return card;
+  }
 
   function fechaLocal(fecha) {
     const anio = fecha.getFullYear();
@@ -270,108 +362,368 @@
       },
     ]);
 
-    const cuadrado = datos.balance_verificacion === true;
-    const alerta = crearElemento(
-      "div",
-      `alert reportes-alerta ${cuadrado ? "reportes-alerta--cuadrado" : "reportes-alerta--descuadrado"} mb-4`
-    );
-    alerta.setAttribute("role", "status");
-    const iconoAlerta = crearElemento(
-      "i",
-      `bi ${cuadrado ? "bi-check-circle" : "bi-exclamation-triangle"}`
-    );
-    iconoAlerta.setAttribute("aria-hidden", "true");
-    const operador = cuadrado ? "=" : "≠";
-    const ecuacion = `Activo Bs ${importe(datos.activo.total)} ${operador} Pasivo + Patrimonio + Resultado Bs ${importe(datos.total_pasivo_mas_patrimonio_y_resultado)}`;
-    alerta.append(
-      iconoAlerta,
-      crearElemento("span", "fw-semibold", cuadrado ? "Balance cuadrado" : "Balance descuadrado"),
-      crearElemento("span", "ms-2 small font-mono", ecuacion)
-    );
-    resultados.append(alerta);
-
     const columnasBalance = [
-      { etiqueta: "Código", campo: "codigo" },
+      { etiqueta: "Código", campo: "codigo", codigo: true, clase: "diario-col-codigo" },
       { etiqueta: "Cuenta", campo: "nombre" },
-      { etiqueta: "Saldo (Bs)", campo: "saldo", moneda: true },
+      { etiqueta: "Saldo (Bs)", campo: "saldo", moneda: true, clase: "text-end" },
     ];
 
-    renderizarTabla(resultados, "Activo", columnasBalance, datos.activo.data);
-    const tfootActivo = resultados.lastElementChild?.querySelector("tfoot");
-    if (tfootActivo) {
-      tfootActivo.replaceChildren(
-        crearFilaTotalBalance("Total Activo", datos.activo.total, true)
-      );
-    }
+    const grid = crearElemento("div", "row g-4 align-items-start");
 
-    renderizarTabla(resultados, "Pasivo", columnasBalance, datos.pasivo.data);
-    const tfootPasivo = resultados.lastElementChild?.querySelector("tfoot");
-    if (tfootPasivo) {
-      tfootPasivo.replaceChildren(
-        crearFilaTotalBalance("Total Pasivo", datos.pasivo.total, true)
-      );
-    }
+    // Columna izquierda: ACTIVO
+    const colIzq = crearElemento("div", "col-12 col-lg-6");
+    colIzq.append(
+      crearTarjetaSeccion(
+        "ACTIVO",
+        "reporte-hdr--activo",
+        columnasBalance,
+        datos.activo.data || [],
+        [{ etiqueta: "TOTAL ACTIVO", valor: datos.activo.total, clase: "table-light fw-bold" }]
+      )
+    );
 
-    renderizarTabla(resultados, "Patrimonio", columnasBalance, datos.patrimonio.data);
-    const tfootPatrimonio = resultados.lastElementChild?.querySelector("tfoot");
-    if (tfootPatrimonio) {
-      tfootPatrimonio.replaceChildren(
-        crearFilaTotalBalance("Total Patrimonio", datos.patrimonio.total, false),
-        crearFilaTotalBalance(
-          "Resultado del ejercicio (antes de IUE)",
-          datos.resultado_ejercicio,
-          false
-        ),
-        crearFilaTotalBalance(
-          "Total Pasivo + Patrimonio + Resultado",
-          datos.total_pasivo_mas_patrimonio_y_resultado,
-          true
+    // Columna derecha: PASIVO + PATRIMONIO + ECUACIÓN PATRIMONIAL
+    const colDer = crearElemento("div", "col-12 col-lg-6 d-flex flex-column gap-4");
+    colDer.append(
+      crearTarjetaSeccion(
+        "PASIVO",
+        "reporte-hdr--pasivo",
+        columnasBalance,
+        datos.pasivo.data || [],
+        [{ etiqueta: "TOTAL PASIVO", valor: datos.pasivo.total, clase: "table-light fw-bold" }]
+      )
+    );
+
+    const resultadoNum = Number(datos.resultado_ejercicio) || 0;
+    const tieneDetalleIngGto =
+      datos.total_ingresos !== undefined && datos.total_gastos !== undefined;
+    const filasPatrimonio = (datos.patrimonio.data || []).slice();
+    const cardPatrimonio = crearTarjetaSeccion(
+      "PATRIMONIO",
+      "reporte-hdr--patrimonio",
+      columnasBalance,
+      filasPatrimonio,
+      [
+        { etiqueta: "Total Patrimonio", valor: datos.patrimonio.total, clase: "fw-semibold" },
+        {
+          etiqueta: "TOTAL PASIVO + PATRIMONIO + RESULTADO",
+          valor: datos.total_pasivo_mas_patrimonio_y_resultado,
+          clase: "table-light fw-bold",
+        },
+      ]
+    );
+    const tbodyPat = cardPatrimonio.querySelector("tbody");
+    if (tbodyPat) {
+      const trRes = document.createElement("tr");
+      trRes.className = `fw-semibold ${resultadoNum >= 0 ? "text-success" : "text-danger"}`;
+      const tdResLbl = document.createElement("td");
+      tdResLbl.colSpan = 2;
+      tdResLbl.append(
+        crearElemento(
+          "div",
+          "",
+          resultadoNum >= 0
+            ? "Utilidad del ejercicio (antes de IUE)"
+            : "Pérdida del ejercicio (antes de IUE)"
         )
       );
+      if (tieneDetalleIngGto) {
+        tdResLbl.append(
+          crearElemento(
+            "small",
+            "text-muted fw-normal",
+            `(Ingresos: Bs ${importe(datos.total_ingresos)} - Gastos: Bs ${importe(datos.total_gastos)})`
+          )
+        );
+      }
+      const tdResVal = crearElemento(
+        "td",
+        `text-end font-mono num${resultadoNum < 0 ? " num-neg" : ""}`,
+        importe(resultadoNum)
+      );
+      trRes.append(tdResLbl, tdResVal);
+      tbodyPat.append(trRes);
     }
+    colDer.append(cardPatrimonio);
+
+    const cuadrado = datos.balance_verificacion === true;
+    const cardEq = crearElemento(
+      "section",
+      `card reporte-ecuacion ${cuadrado ? "reporte-ecuacion--ok" : "reporte-ecuacion--error"}`
+    );
+    const eqBody = crearElemento("div", "card-body");
+    eqBody.append(
+      crearElemento("h2", "h6 fw-bold mb-2", "Ecuación Patrimonial"),
+      crearElemento("div", "small fw-semibold", "ACTIVO = PASIVO + PATRIMONIO + RESULTADO"),
+      crearElemento(
+        "div",
+        "font-mono small mt-2",
+        `Bs ${importe(datos.activo.total)} = Bs ${importe(datos.pasivo.total)} + Bs ${importe(datos.patrimonio.total)} + Bs ${importe(datos.resultado_ejercicio)}`
+      ),
+      crearElemento(
+        "div",
+        "font-mono fw-bold mt-1",
+        `Bs ${importe(datos.activo.total)} ${cuadrado ? "=" : "≠"} Bs ${importe(datos.total_pasivo_mas_patrimonio_y_resultado)}`
+      )
+    );
+    const estadoEq = crearElemento("div", "mt-2 fw-semibold small");
+    estadoEq.append(
+      crearElemento("i", `bi ${cuadrado ? "bi-check-circle-fill" : "bi-exclamation-triangle-fill"} me-1`),
+      document.createTextNode(cuadrado ? "Balance Cuadrado" : "Balance Descuadrado")
+    );
+    eqBody.append(estadoEq);
+    cardEq.append(eqBody);
+    colDer.append(cardEq);
+
+    grid.append(colIzq, colDer);
+    resultados.append(grid);
   }
 
   function renderizarEstadoResultados(resultados, datos) {
     renderizarIndicadores(resultados, [
+      { etiqueta: "Total ingresos", valor: datos.ingresos.total, moneda: true },
+      { etiqueta: "Total gastos", valor: datos.gastos.total, moneda: true },
       { etiqueta: "Utilidad antes de impuestos", valor: datos.utilidad_antes_impuestos, moneda: true },
-      { etiqueta: "IUE", valor: datos.iue, moneda: true },
-      { etiqueta: "Utilidad neta", valor: datos.utilidad_neta, moneda: true },
+      { etiqueta: "Utilidad neta (después de IUE)", valor: datos.utilidad_neta, moneda: true },
     ]);
-    const filas = [
-      ["Ingresos", datos.ingresos.data],
-      ["Gastos", datos.gastos.data],
-    ].flatMap(([grupo, cuentas]) =>
-      cuentas.map((cuenta) => ({
-        grupo,
-        codigo: cuenta.codigo,
-        nombre: cuenta.nombre,
-        monto: cuenta.monto,
-      }))
-    );
-    renderizarTabla(resultados, "Ingresos y gastos por cuenta", [
-      { etiqueta: "Grupo", campo: "grupo" },
-      { etiqueta: "Código", campo: "codigo" },
-      { etiqueta: "Cuenta", campo: "nombre" },
-      { etiqueta: "Monto (Bs)", campo: "monto", moneda: true },
-    ], filas);
 
-    const tfoot = resultados.lastElementChild?.querySelector("tfoot");
-    if (tfoot) {
-      if (!filas.length) {
-        tfoot.remove();
-      } else {
-        const totalMonto = Number(datos.utilidad_antes_impuestos) || 0;
-        const filaTotal = document.createElement("tr");
-        const celdaEtiqueta = crearElemento("td", "fw-bold", "Total");
-        celdaEtiqueta.colSpan = 3;
-        const celdaMonto = crearElemento(
-          "td",
-          `text-end fw-bold font-mono num${totalMonto < 0 ? " num-neg" : ""}`,
-          importe(totalMonto)
-        );
-        filaTotal.append(celdaEtiqueta, celdaMonto);
-        tfoot.replaceChildren(filaTotal);
-      }
+    const columnas = [
+      { etiqueta: "Código", campo: "codigo", codigo: true, clase: "diario-col-codigo" },
+      { etiqueta: "Cuenta", campo: "nombre" },
+      { etiqueta: "Monto (Bs)", campo: "monto", moneda: true, clase: "text-end" },
+    ];
+
+    const grid = crearElemento("div", "row g-4 mb-4");
+    const colIng = crearElemento("div", "col-12 col-lg-6");
+    colIng.append(
+      crearTarjetaSeccion(
+        "INGRESOS (Cuentas 5.x)",
+        "reporte-hdr--activo",
+        columnas,
+        datos.ingresos.data || [],
+        [{ etiqueta: "TOTAL INGRESOS", valor: datos.ingresos.total, clase: "table-light fw-bold" }]
+      )
+    );
+    const colGto = crearElemento("div", "col-12 col-lg-6");
+    colGto.append(
+      crearTarjetaSeccion(
+        "EGRESOS / GASTOS (Cuentas 6.x)",
+        "reporte-hdr--pasivo",
+        columnas,
+        datos.gastos.data || [],
+        [{ etiqueta: "TOTAL EGRESOS", valor: datos.gastos.total, clase: "table-light fw-bold" }]
+      )
+    );
+    grid.append(colIng, colGto);
+    resultados.append(grid);
+
+    const utilAntes = Number(datos.utilidad_antes_impuestos) || 0;
+    const iue = Number(datos.iue) || 0;
+    const utilNeta = Number(datos.utilidad_neta) || 0;
+
+    const cardResumen = crearElemento("section", "card border-dark-subtle shadow-sm");
+    const bodyResumen = crearElemento("div", "card-body");
+    const tabla = crearElemento("table", "table table-bordered mb-0");
+    const tbody = document.createElement("tbody");
+
+    function agregarFilaResumen(etiqueta, valor, claseFila, bold) {
+      const tr = document.createElement("tr");
+      if (claseFila) tr.className = claseFila;
+      const tdLbl = crearElemento("td", bold ? "fw-bold" : "", etiqueta);
+      const tdVal = crearElemento(
+        "td",
+        `text-end font-mono${bold ? " fw-bold" : ""}`,
+        `Bs ${importe(valor)}`
+      );
+      tr.append(tdLbl, tdVal);
+      tbody.append(tr);
+    }
+
+    agregarFilaResumen("TOTAL INGRESOS", datos.ingresos.total, "table-light", true);
+    agregarFilaResumen("(-) TOTAL EGRESOS / GASTOS", datos.gastos.total, "", false);
+    agregarFilaResumen(
+      utilAntes >= 0 ? "= UTILIDAD ANTES DE IMPUESTOS" : "= PÉRDIDA DEL PERIODO",
+      Math.abs(utilAntes),
+      utilAntes >= 0 ? "er-fila-utilidad" : "er-fila-perdida",
+      true
+    );
+    if (utilAntes > 0) {
+      agregarFilaResumen("(-) IUE 25% (Impuesto sobre las Utilidades)", iue, "er-fila-iue", false);
+      agregarFilaResumen("= UTILIDAD NETA DESPUÉS DE IUE", utilNeta, "er-fila-neta", true);
+    }
+
+    tabla.append(tbody);
+    bodyResumen.append(tabla);
+    if (datos.periodo) {
+      bodyResumen.append(
+        crearElemento(
+          "div",
+          "text-center small text-muted mt-3",
+          `Periodo: ${datos.periodo.fecha_desde} al ${datos.periodo.fecha_hasta}`
+        )
+      );
+    }
+    cardResumen.append(bodyResumen);
+    resultados.append(cardResumen);
+  }
+
+  function renderizarIva(resultados, datos) {
+    const aPagar = datos.tipo_saldo === "a_pagar";
+    renderizarIndicadores(resultados, [
+      { etiqueta: "Débito Fiscal IVA (Ventas)", valor: datos.debito_fiscal.total, moneda: true },
+      { etiqueta: "Crédito Fiscal IVA (Compras)", valor: datos.credito_fiscal.total, moneda: true },
+      {
+        etiqueta: aPagar ? "IVA a pagar (Bs)" : "Saldo a favor (Bs)",
+        valor: datos.saldo_iva_absoluto,
+        moneda: true,
+      },
+      {
+        etiqueta: "Transacciones facturadas",
+        valor: (datos.debito_fiscal.data || []).length + (datos.credito_fiscal.data || []).length,
+      },
+    ]);
+
+    const grid = crearElemento("div", "row g-4 mb-4");
+
+    const colDeb = crearElemento("div", "col-12 col-lg-6");
+    colDeb.append(
+      crearTarjetaSeccion(
+        "Débito Fiscal IVA (Ventas facturadas)",
+        "reporte-hdr--debito",
+        [
+          { etiqueta: "Fecha", campo: "fecha_display" },
+          { etiqueta: "Venta", campo: "numero", codigo: true },
+          { etiqueta: "Cliente", campo: "cliente" },
+          { etiqueta: "Total", campo: "total", moneda: true, clase: "text-end" },
+          { etiqueta: "IVA 13%", campo: "iva", moneda: true, clase: "text-end" },
+        ],
+        datos.debito_fiscal.data || [],
+        [{ etiqueta: "TOTAL DÉBITO FISCAL:", valor: datos.debito_fiscal.total, clase: "table-success fw-bold" }]
+      )
+    );
+
+    const colCre = crearElemento("div", "col-12 col-lg-6");
+    colCre.append(
+      crearTarjetaSeccion(
+        "Crédito Fiscal IVA (Compras facturadas)",
+        "reporte-hdr--credito",
+        [
+          { etiqueta: "Fecha", campo: "fecha_display" },
+          { etiqueta: "Factura", campo: "numero_factura", codigo: true },
+          { etiqueta: "Proveedor", campo: "proveedor" },
+          { etiqueta: "Total", campo: "total", moneda: true, clase: "text-end" },
+          { etiqueta: "IVA 13%", campo: "credito_fiscal", moneda: true, clase: "text-end" },
+        ],
+        datos.credito_fiscal.data || [],
+        [{ etiqueta: "TOTAL CRÉDITO FISCAL:", valor: datos.credito_fiscal.total, clase: "table-primary fw-bold" }]
+      )
+    );
+
+    grid.append(colDeb, colCre);
+    resultados.append(grid);
+
+    const cardLiq = crearElemento("section", "card shadow-sm");
+    const hdrLiq = crearElemento("div", `card-header ${aPagar ? "reporte-hdr--pasivo" : "reporte-hdr--credito"}`);
+    hdrLiq.append(crearElemento("h2", "h6 fw-bold mb-0", "Liquidación de IVA (Bolivia — Ley N.º 843)"));
+    const bodyLiq = crearElemento("div", "card-body");
+    const tblLiq = crearElemento("table", "table table-bordered mb-3");
+    const tbLiq = document.createElement("tbody");
+
+    [
+      { lbl: "Débito Fiscal (IVA por Ventas)", val: datos.debito_fiscal.total, cls: "" },
+      { lbl: "(-) Crédito Fiscal (IVA por Compras)", val: datos.credito_fiscal.total, cls: "" },
+      {
+        lbl: aPagar ? "IVA A PAGAR" : "SALDO A FAVOR (COMPENSABLE)",
+        val: datos.saldo_iva_absoluto,
+        cls: aPagar ? "table-danger fw-bold fs-5" : "table-info fw-bold fs-5",
+      },
+    ].forEach((r) => {
+      const tr = document.createElement("tr");
+      if (r.cls) tr.className = r.cls;
+      tr.append(
+        crearElemento("th", "", r.lbl),
+        crearElemento("td", "text-end font-mono", `Bs ${importe(r.val)}`)
+      );
+      tbLiq.append(tr);
+    });
+    tblLiq.append(tbLiq);
+    bodyLiq.append(tblLiq);
+
+    const alertaNota = crearElemento(
+      "div",
+      `alert ${aPagar ? "alert-danger" : "alert-info"} mb-0 small`
+    );
+    alertaNota.textContent = aPagar
+      ? `Importante: Corresponde declarar y pagar Bs ${importe(datos.saldo_iva_absoluto)} ante el Servicio de Impuestos Nacionales (SIN) para el periodo ${datos.periodo.fecha_desde} al ${datos.periodo.fecha_hasta}.`
+      : `Nota: Existe un saldo a favor de Bs ${importe(datos.saldo_iva_absoluto)} compensable en el siguiente periodo fiscal.`;
+    bodyLiq.append(alertaNota);
+    cardLiq.append(hdrLiq, bodyLiq);
+    resultados.append(cardLiq);
+  }
+
+  function renderizarIt(resultados, datos) {
+    renderizarIndicadores(resultados, [
+      { etiqueta: "Transacciones gravadas", valor: datos.totales.transacciones },
+      { etiqueta: "Base imponible total (Bs)", valor: datos.totales.base_imponible, moneda: true },
+      { etiqueta: "IT acumulado 3% (Bs)", valor: datos.totales.it_acumulado, moneda: true },
+    ]);
+
+    resultados.append(
+      crearTarjetaSeccion(
+        "Detalle de Transacciones Gravadas con IT (3%)",
+        "reporte-hdr--it",
+        [
+          { etiqueta: "Fecha", campo: "fecha_display" },
+          { etiqueta: "Venta", campo: "numero", codigo: true },
+          { etiqueta: "Comprobante", campo: "comprobante_numero" },
+          { etiqueta: "Cliente", campo: "cliente" },
+          { etiqueta: "Base Imponible (Bs)", campo: "base_imponible", moneda: true, clase: "text-end" },
+          { etiqueta: "IT 3% (Bs)", campo: "it", moneda: true, clase: "text-end" },
+        ],
+        datos.data || [],
+        [{ etiqueta: "TOTAL IT A PAGAR:", valor: datos.totales.it_acumulado, clase: "table-danger fw-bold" }]
+      )
+    );
+
+    const cardInfo = crearElemento("div", "alert alert-info mt-4 mb-0 small");
+    cardInfo.append(
+      crearElemento("div", "fw-bold mb-1", "Información IT (Impuesto a las Transacciones)"),
+      crearElemento("div", "", "Base legal: Ley N.º 843 — Texto Ordenado Vigente. Alícuota: 3% sobre ventas brutas facturadas sin deducciones."),
+      crearElemento("div", "", `Periodo evaluado: ${datos.periodo.fecha_desde} al ${datos.periodo.fecha_hasta}.`)
+    );
+    resultados.append(cardInfo);
+  }
+
+  function exportarReporteCsv() {
+    if (!ultimosDatosReporte || !tipoReporteActual) return;
+    const p = ultimosDatosReporte.periodo || {};
+    if (tipoReporteActual === "iva") {
+      const filas = [];
+      (ultimosDatosReporte.debito_fiscal.data || []).forEach((v) => {
+        filas.push(["DEBITO (Venta)", v.fecha_display, v.numero, v.cliente, v.total, v.iva]);
+      });
+      (ultimosDatosReporte.credito_fiscal.data || []).forEach((c) => {
+        filas.push(["CREDITO (Compra)", c.fecha_display, c.numero_factura, c.proveedor, c.total, c.credito_fiscal]);
+      });
+      descargarCsv(
+        `reporte_iva_${p.anio || ""}_${p.mes || ""}.csv`,
+        ["Tipo", "Fecha", "Documento/Factura", "Cliente/Proveedor", "Total (Bs)", "IVA 13% (Bs)"],
+        filas
+      );
+    } else if (tipoReporteActual === "it") {
+      const filas = (ultimosDatosReporte.data || []).map((v) => [
+        v.fecha_display,
+        v.numero,
+        v.comprobante_numero,
+        v.cliente,
+        v.base_imponible,
+        v.it,
+      ]);
+      descargarCsv(
+        `reporte_it_${p.anio || ""}_${p.mes || ""}.csv`,
+        ["Fecha", "Venta", "Comprobante", "Cliente", "Base Imponible (Bs)", "IT 3% (Bs)"],
+        filas
+      );
     }
   }
 
@@ -626,6 +978,8 @@
     comprobantes: renderizarComprobantes,
     "movimientos-cuenta": renderizarMovimientos,
     "resumen-ingresos-gastos": renderizarResumenIngresosGastos,
+    iva: renderizarIva,
+    it: renderizarIt,
   };
 
   async function obtenerJson(url, mensajePredeterminado) {
@@ -711,6 +1065,8 @@
       const renderizador = renderizadores[seccion.dataset.reporte];
       if (!renderizador) throw new Error("El reporte solicitado no es válido.");
       actualizarFechas(formulario, datos);
+      ultimosDatosReporte = datos;
+      tipoReporteActual = seccion.dataset.reporte;
       resultados.hidden = false;
       renderizador(resultados, datos);
       const reporteVacio = {
@@ -726,6 +1082,10 @@
           !datos.ingresos.data.length &&
           !datos.gastos.data.length &&
           !datos.serie_mensual.length,
+        iva: () =>
+          !(datos.debito_fiscal && datos.debito_fiscal.data.length) &&
+          !(datos.credito_fiscal && datos.credito_fiscal.data.length),
+        it: () => !(datos.data && datos.data.length),
       }[seccion.dataset.reporte]();
       if (reporteVacio) {
         mostrarEstado(estado, "No hay datos para los filtros seleccionados.", "info");
@@ -755,6 +1115,12 @@
       if (formulario.reportValidity()) {
         consultar(seccion, formulario, estado, resultados);
       }
+    });
+    seccion.querySelectorAll("[data-accion-imprimir]").forEach((boton) => {
+      boton.addEventListener("click", () => window.print());
+    });
+    seccion.querySelectorAll("[data-accion-exportar-csv]").forEach((boton) => {
+      boton.addEventListener("click", exportarReporteCsv);
     });
 
     const selectorCuenta = formulario.elements.namedItem("cuenta_id");

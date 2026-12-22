@@ -12,6 +12,7 @@
   const urlRegistrar = $app.data("url-registrar");
   const urlDetalleTpl = $app.data("url-detalle-tpl");
   const urlAnularTpl = $app.data("url-anular-tpl");
+  const urlClienteCrear = $app.data("url-cliente-crear");
 
   const urlPorId = (tpl, id) => String(tpl).replace(/\/0\//, "/" + id + "/");
   const esc = (valor) => $("<div>").text(valor == null ? "" : String(valor)).html();
@@ -19,6 +20,8 @@
 
   const modalDetalle = new bootstrap.Modal(document.getElementById("modalDetalleVenta"));
   const modalAnular = new bootstrap.Modal(document.getElementById("modalAnularVenta"));
+  const elModalNuevoCliente = document.getElementById("modalNuevoClientePos");
+  const modalNuevoCliente = elModalNuevoCliente ? new bootstrap.Modal(elModalNuevoCliente) : null;
 
   let catalogo = [];
   let carrito = [];
@@ -184,6 +187,75 @@
     $("#grupo-pos-vencimiento").toggleClass("d-none", !esCredito);
     $("#grupo-pos-metodo").toggleClass("d-none", esCredito);
     $("#pos-cliente-req").text(esCredito ? "(obligatorio en crédito)" : "(opcional en contado)");
+  });
+
+  function generarCodigoCliente() {
+    const sufijo = String(Date.now()).slice(-6);
+    return "CLI-" + sufijo;
+  }
+
+  $("#btn-pos-nuevo-cliente").on("click", function () {
+    if (!modalNuevoCliente) {
+      return;
+    }
+    $("#form-pos-nuevo-cliente")[0].reset();
+    $("#pos-cli-codigo").val(generarCodigoCliente());
+    $("#pos-cli-tipo").val("persona");
+    $("#pos-cli-errores").addClass("d-none").empty();
+    modalNuevoCliente.show();
+    setTimeout(function () {
+      $("#pos-cli-nombre").trigger("focus");
+    }, 200);
+  });
+
+  $("#form-pos-nuevo-cliente").on("submit", function (e) {
+    e.preventDefault();
+    const $errores = $("#pos-cli-errores").addClass("d-none").empty();
+    const payload = {
+      codigo: ($("#pos-cli-codigo").val() || "").trim(),
+      tipo: $("#pos-cli-tipo").val() || "persona",
+      nombre: ($("#pos-cli-nombre").val() || "").trim(),
+      nit: ($("#pos-cli-nit").val() || "").trim(),
+      ci: ($("#pos-cli-ci").val() || "").trim(),
+      telefono: ($("#pos-cli-telefono").val() || "").trim(),
+      email: ($("#pos-cli-email").val() || "").trim(),
+      direccion: ($("#pos-cli-direccion").val() || "").trim(),
+    };
+    const $btn = $("#btn-pos-guardar-cliente").prop("disabled", true);
+    Contable.enviarJSON(urlClienteCrear, payload, "POST", {
+      omitirAlertaValidacion: true,
+      omitirToastError: true,
+    })
+      .done(function (resp) {
+        if (resp.ok && resp.data) {
+          const cli = resp.data;
+          const $select = $("#pos-cliente");
+          const $existente = $select.find('option[value="' + cli.id + '"]');
+          if (!$existente.length) {
+            $select.append($("<option>").val(cli.id).text(cli.nombre));
+          }
+          $select.val(String(cli.id));
+          if (modalNuevoCliente) {
+            modalNuevoCliente.hide();
+          }
+          Contable.mensaje("success", resp.mensaje || "Cliente creado y seleccionado.");
+        }
+      })
+      .fail(function (xhr) {
+        const datos = (xhr && xhr.responseJSON) || {};
+        const lista = Object.entries(datos.errores || {}).flatMap(function (par) {
+          return (par[1] || []).map(function (msg) {
+            return msg;
+          });
+        });
+        const mensaje = lista.length
+          ? lista.join(" ")
+          : datos.mensaje || "No fue posible registrar el cliente.";
+        $errores.text(mensaje).removeClass("d-none");
+      })
+      .always(function () {
+        $btn.prop("disabled", false);
+      });
   });
 
   $("#form-pos-venta").on("submit", function (e) {

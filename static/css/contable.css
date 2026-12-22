@@ -870,3 +870,179 @@ header.navbar :where(a, button):focus-visible {
   position: relative;
   height: 300px;
 }
+
+/* ==================== Libro Diario agrupado por asiento ==================== */
+.diario-asiento {
+  overflow: hidden;
+  border: 1px solid #CFD6E3;
+}
+
+.diario-asiento__header {
+  color: #FFFFFF;
+  background-color: #5C6670;
+  border-bottom: 0;
+  padding: 0.65rem 1rem;
+}
+
+.diario-asiento__header--ingreso {
+  background-color: #198754;
+}
+
+.diario-asiento__header--egreso {
+  background-color: #0D6EFD;
+}
+
+.diario-asiento__header--traspaso {
+  background-color: #5C6670;
+}
+
+.diario-asiento__header--apertura {
+  background-color: #1E3A8A;
+}
+
+.diario-asiento__header--ajuste {
+  background-color: #B45309;
+}
+
+.diario-asiento__glosa {
+  opacity: 0.92;
+}
+
+.diario-codigo {
+  color: #C2185B;
+  font-family: var(--z-font-mono, "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.8125rem;
+}
+
+.diario-col-codigo {
+  width: 130px;
+}
+
+.diario-col-monto {
+  width: 160px;
+}
+
+/* ==================== Kardex PEPS (Entradas / Salidas / Saldos) ==================== */
+.kardex-tabla {
+  font-size: 0.85rem;
+}
+
+.kardex-tabla th,
+.kardex-tabla td {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.kardex-tabla td.kardex-detalle {
+  white-space: normal;
+  min-width: 220px;
+}
+
+.kardex-th-entradas {
+  background-color: #17A2B8 !important;
+  color: #FFFFFF !important;
+}
+
+.kardex-th-salidas {
+  background-color: #FFC107 !important;
+  color: #212529 !important;
+}
+
+.kardex-th-saldos {
+  background-color: #28A745 !important;
+  color: #FFFFFF !important;
+}
+
+.kardex-saldo-inicial {
+  background-color: #F4F7FA;
+  font-style: italic;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .diario-asiento {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .diario-asiento__header,
+  .reporte-hdr--activo,
+  .reporte-hdr--pasivo,
+  .reporte-hdr--patrimonio,
+  .reporte-hdr--debito,
+  .reporte-hdr--credito,
+  .reporte-hdr--it,
+  .reporte-ecuacion,
+  .er-fila-utilidad,
+  .er-fila-perdida,
+  .er-fila-iue,
+  .er-fila-neta {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .reporte-seccion-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+/* ==================== Reportes Contables y Tributarios (estilo superorganico) ==================== */
+.reporte-hdr--activo,
+.reporte-hdr--debito {
+  background-color: #198754;
+  color: #FFFFFF;
+}
+
+.reporte-hdr--pasivo {
+  background-color: #DC3545;
+  color: #FFFFFF;
+}
+
+.reporte-hdr--patrimonio,
+.reporte-hdr--credito {
+  background-color: #0D6EFD;
+  color: #FFFFFF;
+}
+
+.reporte-hdr--it {
+  background-color: #D97706;
+  color: #FFFFFF;
+}
+
+.reporte-ecuacion {
+  color: #FFFFFF;
+  border: 0;
+}
+
+.reporte-ecuacion--ok {
+  background-color: #198754;
+}
+
+.reporte-ecuacion--error {
+  background-color: #DC3545;
+}
+
+.er-fila-utilidad {
+  background-color: #198754 !important;
+  color: #FFFFFF !important;
+}
+
+.er-fila-perdida {
+  background-color: #DC3545 !important;
+  color: #FFFFFF !important;
+}
+
+.er-fila-iue {
+  background-color: #FFF3CD !important;
+  color: #664D03 !important;
+}
+
+.er-fila-neta {
+  background-color: #0D6EFD !important;
+  color: #FFFFFF !important;
+  font-size: 1.05rem;
+}

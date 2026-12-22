@@ -11,7 +11,7 @@
     <p class="text-muted small mb-0">Consulta los movimientos y saldos de una cuenta por periodo.</p>
   </div>
 
-  <form id="filtros-libro-mayor" class="card card-body mb-4">
+  <form id="filtros-libro-mayor" class="card card-body mb-4 no-print">
     <div class="row g-3 align-items-end">
       <div class="col-12 col-lg-3">
         <label class="form-label" for="cuenta_id">Cuenta</label>
@@ -32,6 +32,14 @@
           <i class="bi bi-search me-1" aria-hidden="true"></i>Consultar
         </button>
       </div>
+    </div>
+    <div class="d-flex flex-wrap justify-content-end gap-2 mt-3 pt-3 border-top">
+      <button id="btn-imprimir-mayor" class="btn btn-outline-secondary btn-sm" type="button">
+        <i class="bi bi-printer me-1" aria-hidden="true"></i>Imprimir
+      </button>
+      <a class="btn btn-outline-primary btn-sm" href="{% url 'libros:diario' %}">
+        <i class="bi bi-journal-text me-1" aria-hidden="true"></i>Ver Libro Diario
+      </a>
     </div>
   </form>
 
@@ -105,5 +113,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/modulos/libros.js' %}"></script>
+<script src="{% static 'js/modulos/libros.js' %}?v=1.0.4"></script>
 {% endblock %}

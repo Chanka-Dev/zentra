@@ -19,10 +19,30 @@ from comprobantes.models import (
 )
 from core.mixins import RolRequeridoMixin, rol_requerido
 from cuentas.models import NaturalezaCuentaChoices, PlanCuenta, TipoCuentaChoices
+from operaciones.models import (
+    Compra,
+    EstadoCompraChoices,
+    EstadoVentaChoices,
+    Venta,
+)
 
 Usuario = get_user_model()
 ROLES_LECTURA = (Usuario.Rol.ADMIN, Usuario.Rol.CONTADOR, Usuario.Rol.CONSULTA)
 CERO = Decimal("0.00")
+MESES_ES = (
+    (1, "Enero"),
+    (2, "Febrero"),
+    (3, "Marzo"),
+    (4, "Abril"),
+    (5, "Mayo"),
+    (6, "Junio"),
+    (7, "Julio"),
+    (8, "Agosto"),
+    (9, "Septiembre"),
+    (10, "Octubre"),
+    (11, "Noviembre"),
+    (12, "Diciembre"),
+)
 NATURALEZA_GRUPO = {
     TipoCuentaChoices.ACTIVO: NaturalezaCuentaChoices.DEUDORA,
     TipoCuentaChoices.GASTO: NaturalezaCuentaChoices.DEUDORA,
@@ -42,6 +62,12 @@ class ReporteView(RolRequeridoMixin, TemplateView):
         contexto["url_api"] = reverse(f"reportes:{self.api_url_name}")
         if self.api_url_name == "movimientos_cuenta_json":
             contexto["url_cuentas"] = reverse("comprobantes:cuentas_json")
+        if self.api_url_name in ("iva_json", "it_json"):
+            hoy = timezone.localdate()
+            contexto["meses"] = MESES_ES
+            contexto["anios"] = [str(anio) for anio in range(hoy.year, hoy.year - 6, -1)]
+            contexto["mes_actual"] = hoy.month
+            contexto["anio_actual"] = str(hoy.year)
         return contexto
 
 
@@ -198,6 +224,8 @@ def balance_general_json(request):
             "activo": activo,
             "pasivo": pasivo,
             "patrimonio": patrimonio,
+            "total_ingresos": f"{total_ingresos:.2f}",
+            "total_gastos": f"{total_gastos:.2f}",
             "resultado_ejercicio": f"{resultado:.2f}",
             "total_pasivo_mas_patrimonio_y_resultado": f"{pasivo_mas_patrimonio:.2f}",
             "balance_verificacion": abs(total_activo - pasivo_mas_patrimonio)
@@ -554,6 +582,203 @@ def resumen_ingresos_gastos_json(request):
                 "total_ingresos": f"{total_ingresos:.2f}",
                 "total_gastos": f"{total_gastos:.2f}",
                 "resultado_neto": f"{resultado_neto:.2f}",
+            },
+            "mensaje": "",
+        }
+    )
+
+
+def _periodo_tributario(request):
+    hoy = timezone.localdate()
+    valor_mes = request.GET.get("mes")
+    valor_anio = request.GET.get("anio")
+    errores = {}
+
+    if valor_mes in (None, ""):
+        mes = hoy.month
+    else:
+        try:
+            mes = int(valor_mes)
+        except (TypeError, ValueError):
+            mes = None
+        if mes is None or mes < 1 or mes > 12:
+            errores["mes"] = ["Selecciona un mes válido (1 a 12)."]
+
+    if valor_anio in (None, ""):
+        anio = hoy.year
+    else:
+        try:
+            anio = int(valor_anio)
+        except (TypeError, ValueError):
+            anio = None
+        if anio is None or anio < 2000 or anio > 2100:
+            errores["anio"] = ["Selecciona un año válido (2000 a 2100)."]
+
+    if errores:
+        return None, None, None, None, JsonResponse(
+            {
+                "ok": False,
+                "errores": errores,
+                "mensaje": "Revisa el periodo tributario seleccionado.",
+            },
+            status=400,
+        )
+
+    ultimo_dia = monthrange(anio, mes)[1]
+    fecha_desde = date(anio, mes, 1)
+    fecha_hasta = date(anio, mes, ultimo_dia)
+    return mes, anio, fecha_desde, fecha_hasta, None
+
+
+@require_GET
+@rol_requerido(*ROLES_LECTURA)
+def reporte_iva_json(request):
+    mes, anio, fecha_desde, fecha_hasta, respuesta_error = _periodo_tributario(request)
+    if respuesta_error:
+        return respuesta_error
+
+    ventas_qs = (
+        Venta.objects.filter(
+            estado=EstadoVentaChoices.COMPLETADA,
+            con_factura=True,
+            fecha__gte=fecha_desde,
+            fecha__lte=fecha_hasta,
+        )
+        .select_related("cliente", "comprobante")
+        .order_by("fecha", "id")
+    )
+    compras_qs = (
+        Compra.objects.filter(
+            estado=EstadoCompraChoices.RECIBIDA,
+            con_factura=True,
+            fecha__gte=fecha_desde,
+            fecha__lte=fecha_hasta,
+        )
+        .select_related("proveedor", "comprobante")
+        .order_by("fecha", "id")
+    )
+
+    ventas_data = []
+    total_debito = CERO
+    total_ventas = CERO
+    for venta in ventas_qs:
+        total_debito += venta.debito_fiscal_iva
+        total_ventas += venta.total
+        ventas_data.append(
+            {
+                "id": venta.id,
+                "numero": venta.numero,
+                "fecha": venta.fecha.isoformat(),
+                "fecha_display": venta.fecha.strftime("%d/%m/%Y"),
+                "cliente": venta.cliente.nombre if venta.cliente else "Consumidor final",
+                "comprobante_numero": venta.comprobante.numero if venta.comprobante else "",
+                "subtotal_neto": f"{venta.subtotal_neto:.2f}",
+                "total": f"{venta.total:.2f}",
+                "iva": f"{venta.debito_fiscal_iva:.2f}",
+            }
+        )
+
+    compras_data = []
+    total_credito = CERO
+    total_compras = CERO
+    for compra in compras_qs:
+        total_credito += compra.credito_fiscal_iva
+        total_compras += compra.total
+        compras_data.append(
+            {
+                "id": compra.id,
+                "numero": compra.numero,
+                "numero_factura": compra.numero_factura or compra.numero,
+                "fecha": compra.fecha.isoformat(),
+                "fecha_display": compra.fecha.strftime("%d/%m/%Y"),
+                "proveedor": compra.proveedor.nombre if compra.proveedor else "",
+                "comprobante_numero": compra.comprobante.numero if compra.comprobante else "",
+                "subtotal_neto": f"{compra.subtotal_neto:.2f}",
+                "total": f"{compra.total:.2f}",
+                "credito_fiscal": f"{compra.credito_fiscal_iva:.2f}",
+            }
+        )
+
+    saldo_iva = total_debito - total_credito
+    tipo_saldo = "a_pagar" if saldo_iva >= CERO else "a_favor"
+    return JsonResponse(
+        {
+            "ok": True,
+            "periodo": {
+                "mes": mes,
+                "anio": anio,
+                "fecha_desde": fecha_desde.isoformat(),
+                "fecha_hasta": fecha_hasta.isoformat(),
+            },
+            "debito_fiscal": {
+                "data": ventas_data,
+                "total": f"{total_debito:.2f}",
+                "total_ventas": f"{total_ventas:.2f}",
+            },
+            "credito_fiscal": {
+                "data": compras_data,
+                "total": f"{total_credito:.2f}",
+                "total_compras": f"{total_compras:.2f}",
+            },
+            "saldo_iva": f"{saldo_iva:.2f}",
+            "saldo_iva_absoluto": f"{abs(saldo_iva):.2f}",
+            "tipo_saldo": tipo_saldo,
+            "mensaje": "",
+        }
+    )
+
+
+@require_GET
+@rol_requerido(*ROLES_LECTURA)
+def reporte_it_json(request):
+    mes, anio, fecha_desde, fecha_hasta, respuesta_error = _periodo_tributario(request)
+    if respuesta_error:
+        return respuesta_error
+
+    ventas_qs = (
+        Venta.objects.filter(
+            estado=EstadoVentaChoices.COMPLETADA,
+            con_factura=True,
+            fecha__gte=fecha_desde,
+            fecha__lte=fecha_hasta,
+        )
+        .select_related("cliente", "comprobante")
+        .order_by("fecha", "id")
+    )
+
+    ventas_data = []
+    total_base = CERO
+    it_acumulado = CERO
+    for venta in ventas_qs:
+        total_base += venta.total
+        it_acumulado += venta.impuesto_it
+        ventas_data.append(
+            {
+                "id": venta.id,
+                "numero": venta.numero,
+                "fecha": venta.fecha.isoformat(),
+                "fecha_display": venta.fecha.strftime("%d/%m/%Y"),
+                "cliente": venta.cliente.nombre if venta.cliente else "Consumidor final",
+                "comprobante_numero": venta.comprobante.numero if venta.comprobante else "",
+                "base_imponible": f"{venta.total:.2f}",
+                "it": f"{venta.impuesto_it:.2f}",
+            }
+        )
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "periodo": {
+                "mes": mes,
+                "anio": anio,
+                "fecha_desde": fecha_desde.isoformat(),
+                "fecha_hasta": fecha_hasta.isoformat(),
+            },
+            "data": ventas_data,
+            "totales": {
+                "transacciones": len(ventas_data),
+                "base_imponible": f"{total_base:.2f}",
+                "it_acumulado": f"{it_acumulado:.2f}",
             },
             "mensaje": "",
         }

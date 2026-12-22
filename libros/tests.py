@@ -167,12 +167,12 @@ class LibroDiarioApiTests(TestCase):
                     r"|\sstyle\s*=",
                 )
 
-    def crear_comprobante(self, fecha, estado, numero):
+    def crear_comprobante(self, fecha, estado, numero, tipo=TipoComprobanteChoices.INGRESO):
         comprobante = Comprobante.objects.create(
             numero=numero,
             correlativo=int(numero[-5:]),
             gestion=fecha.year,
-            tipo=TipoComprobanteChoices.INGRESO,
+            tipo=tipo,
             fecha=fecha,
             concepto=f"Concepto {numero}",
             estado=estado,
@@ -295,6 +295,38 @@ class LibroDiarioApiTests(TestCase):
 
         self.assertEqual(respuesta.status_code, 400)
         self.assertIn("fecha_desde", respuesta.json()["errores"])
+
+    def test_filtra_por_tipo_comprobante_y_rechaza_tipo_invalido(self):
+        ingreso = self.crear_comprobante(
+            date(2026, 12, 12),
+            EstadoComprobanteChoices.CONFIRMADO,
+            "ING-2026-00010",
+            tipo=TipoComprobanteChoices.INGRESO,
+        )
+        self.crear_comprobante(
+            date(2026, 12, 12),
+            EstadoComprobanteChoices.CONFIRMADO,
+            "EGR-2026-00010",
+            tipo=TipoComprobanteChoices.EGRESO,
+        )
+
+        ok = self.client.get(
+            reverse("libros:diario_json"),
+            {
+                "fecha_desde": "2026-12-12",
+                "fecha_hasta": "2026-12-12",
+                "tipo": TipoComprobanteChoices.INGRESO,
+            },
+        )
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual([fila["id"] for fila in ok.json()["data"]], [ingreso.id])
+
+        invalido = self.client.get(
+            reverse("libros:diario_json"),
+            {"fecha_desde": "2026-12-12", "fecha_hasta": "2026-12-12", "tipo": "inexistente"},
+        )
+        self.assertEqual(invalido.status_code, 400)
+        self.assertIn("tipo", invalido.json()["errores"])
 
     def test_endpoint_requiere_autenticacion(self):
         self.client.logout()

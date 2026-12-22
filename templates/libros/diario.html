@@ -11,21 +11,38 @@
     <p class="text-muted small mb-0">Consulta los comprobantes contables confirmados por periodo.</p>
   </div>
 
-  <form id="filtros-libro-diario" class="card card-body mb-4">
+  <form id="filtros-libro-diario" class="card card-body mb-4 no-print">
     <div class="row g-3 align-items-end">
-      <div class="col-12 col-md-4">
+      <div class="col-12 col-md-3">
         <label class="form-label" for="fecha_desde">Fecha desde</label>
         <input class="form-control" type="date" id="fecha_desde" name="fecha_desde" required>
       </div>
-      <div class="col-12 col-md-4">
+      <div class="col-12 col-md-3">
         <label class="form-label" for="fecha_hasta">Fecha hasta</label>
         <input class="form-control" type="date" id="fecha_hasta" name="fecha_hasta" required>
       </div>
-      <div class="col-12 col-md-4">
+      <div class="col-12 col-md-3">
+        <label class="form-label" for="tipo_comprobante">Tipo</label>
+        <select class="form-select" id="tipo_comprobante" name="tipo">
+          <option value="">Todos</option>
+          {% for valor, etiqueta in tipos_comprobante %}
+            <option value="{{ valor }}">{{ etiqueta }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-3">
         <button class="btn btn-primary w-100" type="submit">
           <i class="bi bi-search me-1" aria-hidden="true"></i>Consultar
         </button>
       </div>
+    </div>
+    <div class="d-flex flex-wrap justify-content-end gap-2 mt-3 pt-3 border-top">
+      <button class="btn btn-outline-secondary btn-sm" type="button" id="btn-imprimir-diario">
+        <i class="bi bi-printer me-1" aria-hidden="true"></i>Imprimir
+      </button>
+      <button class="btn btn-success btn-sm" type="button" id="btn-exportar-diario-csv">
+        <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Exportar CSV
+      </button>
     </div>
   </form>
 
@@ -55,30 +72,19 @@
       </div>
     </div>
 
-    <div id="tabla-libro-diario" class="card" hidden>
+    <div id="lista-asientos-diario" hidden></div>
+
+    <div id="resumen-totales-diario" class="card mt-3" hidden>
       <div class="table-responsive">
-        <table class="table table-hover table-sticky libros-tabla align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th scope="col" class="text-center">Fecha</th>
-              <th scope="col">Comprobante</th>
-              <th scope="col">Tipo</th>
-              <th scope="col">Cuenta</th>
-              <th scope="col">Concepto</th>
-              <th scope="col">Descripción</th>
-              <th scope="col" class="text-end">Debe</th>
-              <th scope="col" class="text-end">Haber</th>
-            </tr>
-          </thead>
-          <tbody id="movimientos-libro-diario"></tbody>
+        <table class="table mb-0">
           <tfoot>
-            <tr id="totales-libro-diario">
-              <th scope="row" colspan="6" class="text-start">
-                Total
+            <tr id="totales-libro-diario" class="table-active fw-bold">
+              <th scope="row" class="text-end">
+                TOTAL GENERAL DEL PERIODO:
                 <i id="alerta-totales-libro-diario" class="bi bi-exclamation-triangle-fill ms-1" aria-hidden="true" hidden></i>
               </th>
-              <td id="total-debe-tabla-diario" class="text-end monto-tabla"></td>
-              <td id="total-haber-tabla-diario" class="text-end monto-tabla"></td>
+              <td id="total-debe-tabla-diario" class="text-end monto-tabla diario-col-monto"></td>
+              <td id="total-haber-tabla-diario" class="text-end monto-tabla diario-col-monto"></td>
             </tr>
           </tfoot>
         </table>
@@ -89,5 +95,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/modulos/libros.js' %}"></script>
+<script src="{% static 'js/modulos/libros.js' %}?v=1.0.4"></script>
 {% endblock %}

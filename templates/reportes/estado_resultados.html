@@ -5,7 +5,7 @@
 {% block page_title %}Estado de resultados{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/reportes.css' %}">
+<link rel="stylesheet" href="{% static 'css/reportes.css' %}?v=1.0.4">
 {% endblock %}
 
 {% block content %}
@@ -14,7 +14,7 @@
     <h1 class="h3 fw-bold mb-1">Estado de resultados</h1>
     <p class="text-muted small mb-0">Consulta ingresos, gastos y utilidad del periodo.</p>
   </div>
-  <form data-filtros class="card card-body mb-4">
+  <form data-filtros class="card card-body mb-4 no-print">
     <div class="row g-3 align-items-end">
       <div class="col-12 col-md-4">
         <label class="form-label" for="fecha_desde">Fecha desde</label>
@@ -24,9 +24,12 @@
         <label class="form-label" for="fecha_hasta">Fecha hasta</label>
         <input class="form-control" type="date" id="fecha_hasta" name="fecha_hasta" required>
       </div>
-      <div class="col-12 col-md-4">
+      <div class="col-12 col-md-4 d-flex flex-wrap gap-2">
         <button class="btn btn-primary" type="submit">
           <i class="bi bi-search me-1" aria-hidden="true"></i>Consultar
+        </button>
+        <button class="btn btn-outline-secondary" type="button" data-accion-imprimir>
+          <i class="bi bi-printer me-1" aria-hidden="true"></i>Imprimir
         </button>
       </div>
     </div>
@@ -39,5 +42,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/modulos/reportes.js' %}"></script>
+<script src="{% static 'js/modulos/reportes.js' %}?v=1.0.4"></script>
 {% endblock %}

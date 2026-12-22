@@ -25,6 +25,7 @@ from operaciones.models import (
 from operaciones.services import (
     ErrorValidacionOperacion,
     ingresar_lote,
+    registrar_venta,
     stock_disponible_producto,
 )
 
@@ -442,6 +443,69 @@ class OperacionesIntegracionTests(TestCase):
             self.assertNotIn(" style=", html)
             self.assertNotIn("https://", html)
             self.assertIn("/contable/operaciones/", html)
+            if url.endswith("/pos/"):
+                self.assertIn('id="modalNuevoClientePos"', html)
+                self.assertIn(
+                    'data-url-cliente-crear="/contable/cartera/api/clientes/crear/"',
+                    html,
+                )
+
+    def test_kardex_datos_estructura_peps_y_saldo_inicial(self):
+        ingresar_lote(
+            producto=self.producto,
+            cantidad=Decimal("10.00"),
+            costo_unitario_neto=Decimal("10.00"),
+            fecha_ingreso=date(2026, 12, 1),
+            usuario=self.contador,
+            referencia="COMP-2026-00001",
+        )
+        ingresar_lote(
+            producto=self.producto,
+            cantidad=Decimal("5.00"),
+            costo_unitario_neto=Decimal("20.00"),
+            fecha_ingreso=date(2026, 12, 5),
+            usuario=self.contador,
+            referencia="COMP-2026-00002",
+        )
+        registrar_venta(
+            {
+                "fecha": "2026-12-06",
+                "condicion_pago": "contado",
+                "metodo_pago": "efectivo",
+                "con_factura": True,
+                "detalles": [
+                    {
+                        "producto_id": self.producto.id,
+                        "cantidad": "4.00",
+                        "precio_unitario": "35.00",
+                    }
+                ],
+            },
+            self.contador,
+        )
+
+        resp = self.client.get(
+            reverse("operaciones:kardex_datos"),
+            {"producto_id": self.producto.id, "fecha_desde": "2026-12-05"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["saldo_inicial"]["cantidad"], "10.00")
+        self.assertEqual(body["saldo_inicial"]["total"], "100.00")
+        self.assertEqual(len(body["data"]), 2)
+        entrada, salida = body["data"]
+        self.assertTrue(entrada["es_entrada"])
+        self.assertEqual(entrada["entrada_cant"], "5.00")
+        self.assertEqual(entrada["saldo_cant"], "15.00")
+        self.assertEqual(entrada["saldo_total"], "200.00")
+        self.assertFalse(salida["es_entrada"])
+        self.assertEqual(salida["salida_cant"], "4.00")
+        self.assertEqual(salida["salida_pu"], "10.00")
+        self.assertEqual(salida["saldo_cant"], "11.00")
+        self.assertEqual(salida["saldo_total"], "160.00")
+        self.assertEqual(body["resumen"]["saldo_final_cant"], "11.00")
+        self.assertEqual(body["resumen"]["saldo_final_total"], "160.00")
 
     def test_js_operaciones_no_duplica_prefijo_moneda(self):
         from pathlib import Path

@@ -106,7 +106,6 @@
   ]);
 
   let dtLotes = null;
-  let dtKardex = null;
 
   function asegurarTablaLotes() {
     if (dtLotes) {
@@ -185,47 +184,163 @@
     });
   }
 
-  function asegurarTablaKardex() {
-    if (dtKardex) {
-      dtKardex.ajax.reload(null, false);
+  let ultimosDatosKardex = null;
+  let kardexCargado = false;
+
+  function escaparCsv(valor) {
+    return '"' + String(valor == null ? "" : valor).replace(/"/g, '""') + '"';
+  }
+
+  function badgeTipoKardex(tipo, label) {
+    const mapa = {
+      entrada: "bg-info text-white",
+      salida: "bg-warning text-dark",
+      ajuste_entrada: "bg-info-subtle text-info-emphasis",
+      ajuste_salida: "bg-warning-subtle text-warning-emphasis",
+      merma: "bg-danger-subtle text-danger-emphasis",
+      anulacion: "bg-dark-subtle text-dark-emphasis",
+    };
+    return '<span class="badge ' + (mapa[tipo] || "bg-light text-dark") + '">' + esc(label) + "</span>";
+  }
+
+  function renderKardex(resp) {
+    ultimosDatosKardex = resp;
+    const $tbody = $("#kardex-tbody").empty();
+    const $tfoot = $("#kardex-tfoot").empty();
+    const filas = resp.data || [];
+    const ini = resp.saldo_inicial || {};
+    const tieneSaldoInicial = Number(ini.cantidad || 0) !== 0;
+
+    if (tieneSaldoInicial) {
+      $tbody.append(
+        '<tr class="kardex-saldo-inicial">' +
+          '<td colspan="3">Saldo inicial anterior al periodo</td>' +
+          '<td></td><td></td><td></td>' +
+          '<td></td><td></td><td></td>' +
+          '<td class="text-end fw-semibold">' + esc(ini.cantidad) + "</td>" +
+          '<td class="text-end fw-semibold">' + moneda(ini.pu) + "</td>" +
+          '<td class="text-end fw-semibold">' + moneda(ini.total) + "</td>" +
+        "</tr>"
+      );
+    }
+
+    if (!filas.length) {
+      $tbody.append(
+        '<tr><td colspan="12" class="text-center text-muted py-4">No hay movimientos en el periodo seleccionado.</td></tr>'
+      );
       return;
     }
-    dtKardex = Contable.tabla("#tabla-kardex", urlKardexDatos, [
-      { data: "fecha", render: esc },
-      {
-        data: "tipo_label",
-        render: function (d, t, row) {
-          const mapa = {
-            entrada: "bg-success-subtle text-success-emphasis",
-            salida: "bg-primary-subtle text-primary-emphasis",
-            ajuste_entrada: "bg-info-subtle text-info-emphasis",
-            ajuste_salida: "bg-warning-subtle text-warning-emphasis",
-            merma: "bg-danger-subtle text-danger-emphasis",
-            anulacion: "bg-dark-subtle text-dark-emphasis",
-          };
-          return '<span class="badge ' + (mapa[row.tipo] || "bg-light text-dark") + '">' + esc(d) + "</span>";
-        },
-      },
-      { data: "producto", render: esc },
-      { data: "lote", render: esc },
-      { data: "cantidad", className: "text-end", render: esc },
-      { data: "saldo_lote", className: "text-end", render: esc },
-      { data: "costo_unitario", className: "text-end", render: moneda },
-      { data: "costo_total", className: "text-end", render: moneda },
-      { data: "referencia", render: esc },
-    ], {
-      order: [[0, "desc"]],
-      ajax: {
-        url: urlKardexDatos,
-        type: "GET",
-        data: function (d) {
-          d.producto_id = $("#kardex-producto").val() || "";
-          d.tipo = $("#kardex-tipo").val() || "";
-          d.fecha_desde = $("#kardex-desde").val() || "";
-          d.fecha_hasta = $("#kardex-hasta").val() || "";
-        },
-      },
+
+    filas.forEach(function (mov) {
+      const tituloDetalle = mov.referencia || mov.observacion || "Movimiento";
+      const subDetalle = mov.producto + " · Lote: " + mov.lote;
+      const obsExtra =
+        mov.referencia && mov.observacion && mov.observacion !== mov.referencia
+          ? '<div class="small text-muted">' + esc(mov.observacion) + "</div>"
+          : "";
+      const entCeldas = mov.es_entrada
+        ? '<td class="text-end">' + esc(mov.entrada_cant) + "</td>" +
+          '<td class="text-end">' + moneda(mov.entrada_pu) + "</td>" +
+          '<td class="text-end">' + moneda(mov.entrada_total) + "</td>"
+        : "<td></td><td></td><td></td>";
+      const salCeldas = !mov.es_entrada
+        ? '<td class="text-end">' + esc(mov.salida_cant) + "</td>" +
+          '<td class="text-end">' + moneda(mov.salida_pu) + "</td>" +
+          '<td class="text-end">' + moneda(mov.salida_total) + "</td>"
+        : "<td></td><td></td><td></td>";
+      const saldoCeldas =
+        '<td class="text-end fw-bold">' + esc(mov.saldo_cant) + "</td>" +
+        '<td class="text-end fw-bold">' + moneda(mov.saldo_pu) + "</td>" +
+        '<td class="text-end fw-bold">' + moneda(mov.saldo_total) + "</td>";
+
+      $tbody.append(
+        "<tr>" +
+          "<td>" + esc(mov.fecha_display || mov.fecha) + "</td>" +
+          "<td>" + badgeTipoKardex(mov.tipo, mov.tipo_label) + "</td>" +
+          '<td class="kardex-detalle"><div class="fw-semibold">' + esc(tituloDetalle) + "</div>" +
+          '<div class="small text-muted">' + esc(subDetalle) + "</div>" + obsExtra + "</td>" +
+          entCeldas +
+          salCeldas +
+          saldoCeldas +
+        "</tr>"
+      );
     });
+
+    const r = resp.resumen || {};
+    $tfoot.append(
+      "<tr>" +
+        '<td colspan="3" class="text-end">TOTALES / SALDO FINAL:</td>' +
+        '<td class="text-end">' + esc(r.entradas_cant || "0.00") + "</td>" +
+        "<td></td>" +
+        '<td class="text-end">' + moneda(r.entradas_total || 0) + "</td>" +
+        '<td class="text-end">' + esc(r.salidas_cant || "0.00") + "</td>" +
+        "<td></td>" +
+        '<td class="text-end">' + moneda(r.salidas_total || 0) + "</td>" +
+        '<td class="text-end">' + esc(r.saldo_final_cant || "0.00") + "</td>" +
+        '<td class="text-end">' + moneda(r.saldo_final_pu || 0) + "</td>" +
+        '<td class="text-end">' + moneda(r.saldo_final_total || 0) + "</td>" +
+      "</tr>"
+    );
+  }
+
+  function asegurarTablaKardex() {
+    kardexCargado = true;
+    const params = {
+      producto_id: $("#kardex-producto").val() || "",
+      tipo: $("#kardex-tipo").val() || "",
+      fecha_desde: $("#kardex-desde").val() || "",
+      fecha_hasta: $("#kardex-hasta").val() || "",
+    };
+    $("#kardex-tbody").html(
+      '<tr><td colspan="12" class="text-center text-muted py-4">Cargando Kardex PEPS…</td></tr>'
+    );
+    Contable.ajax({ url: urlKardexDatos, data: params }).done(function (resp) {
+      if (resp && resp.ok) {
+        renderKardex(resp);
+      }
+    });
+  }
+
+  function exportarKardexCsv() {
+    if (!ultimosDatosKardex || !(ultimosDatosKardex.data || []).length) {
+      Contable.mensaje("info", "No hay movimientos de Kardex para exportar.");
+      return;
+    }
+    const headers = [
+      "Fecha", "Tipo", "Detalle", "Producto", "Lote",
+      "Ent. Cant.", "Ent. P.U.", "Ent. Total",
+      "Sal. Cant.", "Sal. P.U.", "Sal. Total",
+      "Saldo Cant.", "Saldo P.U.", "Saldo Total",
+    ];
+    const csv = [headers.map(escaparCsv).join(",")];
+    ultimosDatosKardex.data.forEach(function (mov) {
+      csv.push(
+        [
+          mov.fecha_display || mov.fecha,
+          mov.tipo_label,
+          mov.referencia || mov.observacion || "",
+          mov.producto,
+          mov.lote,
+          mov.entrada_cant || "",
+          mov.entrada_pu || "",
+          mov.entrada_total || "",
+          mov.salida_cant || "",
+          mov.salida_pu || "",
+          mov.salida_total || "",
+          mov.saldo_cant,
+          mov.saldo_pu,
+          mov.saldo_total,
+        ].map(escaparCsv).join(",")
+      );
+    });
+    const blob = new Blob(["\uFEFF" + csv.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const enlace = document.createElement("a");
+    enlace.href = URL.createObjectURL(blob);
+    enlace.download = "kardex_peps.csv";
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    URL.revokeObjectURL(enlace.href);
   }
 
   function refrescarTodo() {
@@ -234,8 +349,8 @@
     if (dtLotes) {
       dtLotes.ajax.reload(null, false);
     }
-    if (dtKardex) {
-      dtKardex.ajax.reload(null, false);
+    if (kardexCargado) {
+      asegurarTablaKardex();
     }
   }
 
@@ -243,6 +358,7 @@
   $("#tab-kardex-btn").on("shown.bs.tab", asegurarTablaKardex);
   $("#filtro-alerta-lote").on("change", asegurarTablaLotes);
   $("#btn-kardex-filtrar").on("click", asegurarTablaKardex);
+  $("#btn-kardex-exportar").on("click", exportarKardexCsv);
   $("#btn-kardex-limpiar").on("click", function () {
     $("#kardex-producto, #kardex-tipo, #kardex-desde, #kardex-hasta").val("");
     asegurarTablaKardex();

@@ -21,6 +21,7 @@ from .models import (
     LoteInventario,
     MovimientoInventario,
     Producto,
+    TipoMovimientoInventarioChoices,
     Venta,
 )
 from .services import (
@@ -30,6 +31,7 @@ from .services import (
     _parsear_decimal,
     _parsear_entero_positivo,
     _parsear_fecha,
+    _q2,
     ajustar_lote,
     anular_compra,
     anular_venta,
@@ -519,60 +521,162 @@ def lote_merma(request, pk: int):
     )
 
 
+def _es_movimiento_entrada(mov: MovimientoInventario) -> bool:
+    if mov.tipo in (
+        TipoMovimientoInventarioChoices.ENTRADA,
+        TipoMovimientoInventarioChoices.AJUSTE_ENTRADA,
+    ):
+        return True
+    if mov.tipo == TipoMovimientoInventarioChoices.ANULACION:
+        ref = (mov.referencia or "").upper()
+        obs = (mov.observacion or "").lower()
+        return not (ref.startswith("COMP-") or "compra" in obs)
+    return False
+
+
 @require_GET
 @rol_requerido(*ROLES_LECTURA)
 def kardex_datos(request):
-    queryset = MovimientoInventario.objects.select_related("producto", "lote", "usuario")
     producto_id = _parsear_entero_positivo(request.GET.get("producto_id"))
-    if producto_id:
-        queryset = queryset.filter(producto_id=producto_id)
     tipo = request.GET.get("tipo", "").strip()
-    if tipo:
-        queryset = queryset.filter(tipo=tipo)
-    fecha_desde = request.GET.get("fecha_desde", "").strip()
+    fecha_desde_raw = request.GET.get("fecha_desde", "").strip()
+    fecha_hasta_raw = request.GET.get("fecha_hasta", "").strip()
+    busqueda = (request.GET.get("q") or request.GET.get("search[value]") or "").strip().lower()
+
+    fecha_desde, err_fd = _parsear_fecha(fecha_desde_raw, "desde", obligatorio=False)
+    fecha_hasta, err_fh = _parsear_fecha(fecha_hasta_raw, "hasta", obligatorio=False)
+    if err_fd or err_fh:
+        errores = {}
+        if err_fd:
+            errores["fecha_desde"] = [err_fd]
+        if err_fh:
+            errores["fecha_hasta"] = [err_fh]
+        return _respuesta_error(errores, "Revisa las fechas del Kardex.", status=400)
+
+    base_qs = MovimientoInventario.objects.select_related("producto", "lote", "usuario").order_by(
+        "fecha", "id"
+    )
+    if producto_id:
+        base_qs = base_qs.filter(producto_id=producto_id)
+
+    saldo_cant = CERO
+    saldo_valor = CERO
+    if fecha_desde:
+        previos = base_qs.filter(fecha__lt=fecha_desde)
+        for prev in previos:
+            if _es_movimiento_entrada(prev):
+                saldo_cant += prev.cantidad
+                saldo_valor += prev.costo_total
+            else:
+                saldo_cant -= prev.cantidad
+                saldo_valor -= prev.costo_total
+
+    saldo_inicial_cant = _q2(saldo_cant)
+    saldo_inicial_valor = _q2(saldo_valor)
+    saldo_inicial_pu = (
+        _q2(saldo_inicial_valor / saldo_inicial_cant)
+        if saldo_inicial_cant > CERO
+        else CERO
+    )
+
+    queryset = base_qs
     if fecha_desde:
         queryset = queryset.filter(fecha__gte=fecha_desde)
-    fecha_hasta = request.GET.get("fecha_hasta", "").strip()
     if fecha_hasta:
         queryset = queryset.filter(fecha__lte=fecha_hasta)
 
-    def transformar(mov: MovimientoInventario) -> dict:
-        return {
-            "id": mov.id,
-            "fecha": mov.fecha.isoformat(),
-            "tipo": mov.tipo,
-            "tipo_label": mov.get_tipo_display(),
-            "producto": f"{mov.producto.codigo} - {mov.producto.nombre}",
-            "lote": mov.lote.numero_lote,
-            "cantidad": str(mov.cantidad),
-            "saldo_lote": str(mov.saldo_lote),
-            "costo_unitario": str(mov.costo_unitario),
-            "costo_total": str(mov.costo_total),
-            "referencia": mov.referencia,
-            "observacion": mov.observacion,
-            "usuario": mov.usuario.get_full_name() or mov.usuario.username,
-        }
+    datos = []
+    entradas_cant = CERO
+    entradas_total = CERO
+    salidas_cant = CERO
+    salidas_total = CERO
 
-    return respuesta_datatable(
-        request,
-        queryset,
-        columnas=(
-            "fecha",
-            "tipo",
-            "producto__nombre",
-            "lote__numero_lote",
-            "cantidad",
-            "costo_unitario",
-            "costo_total",
-        ),
-        campos_busqueda=(
-            "referencia",
-            "observacion",
-            "producto__codigo",
-            "producto__nombre",
-            "lote__numero_lote",
-        ),
-        transformar=transformar,
+    for mov in queryset:
+        es_entrada = _es_movimiento_entrada(mov)
+        if es_entrada:
+            saldo_cant += mov.cantidad
+            saldo_valor += mov.costo_total
+            entradas_cant += mov.cantidad
+            entradas_total += mov.costo_total
+        else:
+            saldo_cant -= mov.cantidad
+            saldo_valor -= mov.costo_total
+            salidas_cant += mov.cantidad
+            salidas_total += mov.costo_total
+
+        saldo_pu = _q2(saldo_valor / saldo_cant) if saldo_cant > CERO else CERO
+
+        if tipo and mov.tipo != tipo:
+            continue
+
+        producto_label = f"{mov.producto.codigo} - {mov.producto.nombre}"
+        if busqueda:
+            pajar = " ".join(
+                (
+                    mov.referencia or "",
+                    mov.observacion or "",
+                    producto_label,
+                    mov.lote.numero_lote or "",
+                )
+            ).lower()
+            if busqueda not in pajar:
+                continue
+
+        datos.append(
+            {
+                "id": mov.id,
+                "fecha": mov.fecha.isoformat(),
+                "fecha_display": mov.fecha.strftime("%d/%m/%Y"),
+                "tipo": mov.tipo,
+                "tipo_label": mov.get_tipo_display(),
+                "es_entrada": es_entrada,
+                "producto": producto_label,
+                "lote": mov.lote.numero_lote,
+                "cantidad": f"{_q2(mov.cantidad):.2f}",
+                "saldo_lote": f"{_q2(mov.saldo_lote):.2f}",
+                "costo_unitario": f"{_q2(mov.costo_unitario):.2f}",
+                "costo_total": f"{_q2(mov.costo_total):.2f}",
+                "entrada_cant": f"{_q2(mov.cantidad):.2f}" if es_entrada else None,
+                "entrada_pu": f"{_q2(mov.costo_unitario):.2f}" if es_entrada else None,
+                "entrada_total": f"{_q2(mov.costo_total):.2f}" if es_entrada else None,
+                "salida_cant": f"{_q2(mov.cantidad):.2f}" if not es_entrada else None,
+                "salida_pu": f"{_q2(mov.costo_unitario):.2f}" if not es_entrada else None,
+                "salida_total": f"{_q2(mov.costo_total):.2f}" if not es_entrada else None,
+                "saldo_cant": f"{_q2(saldo_cant):.2f}",
+                "saldo_pu": f"{saldo_pu:.2f}",
+                "saldo_total": f"{_q2(saldo_valor):.2f}",
+                "referencia": mov.referencia,
+                "observacion": mov.observacion,
+                "usuario": mov.usuario.get_full_name() or mov.usuario.username,
+            }
+        )
+
+    saldo_final_cant = _q2(saldo_cant)
+    saldo_final_total = _q2(saldo_valor)
+    saldo_final_pu = _q2(saldo_final_total / saldo_final_cant) if saldo_final_cant > CERO else CERO
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "data": datos,
+            "recordsTotal": len(datos),
+            "recordsFiltered": len(datos),
+            "saldo_inicial": {
+                "cantidad": f"{saldo_inicial_cant:.2f}",
+                "pu": f"{saldo_inicial_pu:.2f}",
+                "total": f"{saldo_inicial_valor:.2f}",
+            },
+            "resumen": {
+                "entradas_cant": f"{_q2(entradas_cant):.2f}",
+                "entradas_total": f"{_q2(entradas_total):.2f}",
+                "salidas_cant": f"{_q2(salidas_cant):.2f}",
+                "salidas_total": f"{_q2(salidas_total):.2f}",
+                "saldo_final_cant": f"{saldo_final_cant:.2f}",
+                "saldo_final_pu": f"{saldo_final_pu:.2f}",
+                "saldo_final_total": f"{saldo_final_total:.2f}",
+            },
+            "mensaje": "",
+        }
     )
 
 
