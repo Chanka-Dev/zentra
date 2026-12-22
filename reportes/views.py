@@ -23,6 +23,13 @@ from cuentas.models import NaturalezaCuentaChoices, PlanCuenta, TipoCuentaChoice
 Usuario = get_user_model()
 ROLES_LECTURA = (Usuario.Rol.ADMIN, Usuario.Rol.CONTADOR, Usuario.Rol.CONSULTA)
 CERO = Decimal("0.00")
+NATURALEZA_GRUPO = {
+    TipoCuentaChoices.ACTIVO: NaturalezaCuentaChoices.DEUDORA,
+    TipoCuentaChoices.GASTO: NaturalezaCuentaChoices.DEUDORA,
+    TipoCuentaChoices.PASIVO: NaturalezaCuentaChoices.ACREEDORA,
+    TipoCuentaChoices.PATRIMONIO: NaturalezaCuentaChoices.ACREEDORA,
+    TipoCuentaChoices.INGRESO: NaturalezaCuentaChoices.ACREEDORA,
+}
 
 
 class ReporteView(RolRequeridoMixin, TemplateView):
@@ -134,10 +141,13 @@ def _serializar_saldos(resumenes, tipos, campo_monto):
     for resumen in resumenes:
         if resumen["cuenta__tipo_cuenta"] not in tipos:
             continue
+        naturaleza_grupo = NATURALEZA_GRUPO.get(
+            resumen["cuenta__tipo_cuenta"], resumen["cuenta__naturaleza"]
+        )
         monto = _monto_normal(
             resumen["total_debe"] or CERO,
             resumen["total_haber"] or CERO,
-            resumen["cuenta__naturaleza"],
+            naturaleza_grupo,
         )
         if monto == CERO:
             continue
@@ -297,8 +307,9 @@ def reporte_comprobantes_json(request):
                 "total_haber": f"{comp.total_haber:.2f}",
             }
         )
-        total_debe += comp.total_debe
-        total_haber += comp.total_haber
+        if estado or comp.estado == EstadoComprobanteChoices.CONFIRMADO:
+            total_debe += comp.total_debe
+            total_haber += comp.total_haber
         if comp.estado in conteos_estado:
             conteos_estado[comp.estado] += 1
 
@@ -505,10 +516,13 @@ def resumen_ingresos_gastos_json(request):
         clave_mes = item["mes"].strftime("%Y-%m")
         if clave_mes not in por_mes:
             por_mes[clave_mes] = {"mes": clave_mes, "ingresos": CERO, "gastos": CERO}
+        naturaleza_grupo = NATURALEZA_GRUPO.get(
+            item["cuenta__tipo_cuenta"], item["cuenta__naturaleza"]
+        )
         monto = _monto_normal(
             item["total_debe"] or CERO,
             item["total_haber"] or CERO,
-            item["cuenta__naturaleza"],
+            naturaleza_grupo,
         )
         if item["cuenta__tipo_cuenta"] == TipoCuentaChoices.INGRESO:
             por_mes[clave_mes]["ingresos"] += monto

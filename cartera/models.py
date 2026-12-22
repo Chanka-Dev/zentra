@@ -176,6 +176,13 @@ class MovimientoCartera(ModeloBase):
     )
     referencia = models.CharField(max_length=80, blank=True, default="")
     observacion = models.CharField(max_length=255, blank=True, default="")
+    comprobante = models.ForeignKey(
+        "comprobantes.Comprobante",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="movimientos_cartera",
+    )
     registrado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

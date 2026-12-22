@@ -427,7 +427,8 @@ class ReportesApiTests(TestCase):
         self.assertEqual(data["totales"]["comprobantes"], 2)
         self.assertEqual(data["totales"]["confirmados"], 1)
         self.assertEqual(data["totales"]["borradores"], 1)
-        self.assertEqual(data["totales"]["total_debe"], "130.00")
+        self.assertEqual(data["totales"]["total_debe"], "100.00")
+        self.assertEqual(data["totales"]["total_haber"], "100.00")
 
         resp_filtro = self.client.get(
             reverse("reportes:comprobantes_json"),
@@ -441,6 +442,7 @@ class ReportesApiTests(TestCase):
         )
         self.assertEqual(resp_filtro.status_code, 200)
         self.assertEqual(resp_filtro.json()["totales"]["comprobantes"], 1)
+        self.assertEqual(resp_filtro.json()["totales"]["total_debe"], "30.00")
         self.assertEqual(resp_filtro.json()["data"][0]["numero"], "AJU-2026-00002")
 
         resp_invalido = self.client.get(
@@ -540,3 +542,68 @@ class ReportesApiTests(TestCase):
         )
         self.assertEqual(cuerpo["serie_mensual"][0]["ingresos"], "80.00")
         self.assertEqual(cuerpo["serie_mensual"][1]["neto"], "75.00")
+
+    def test_reporte_comprobantes_excluye_anulados_de_totales_generales(self):
+        self.crear_movimiento(
+            "AJU-2026-00001", date(2026, 12, 5), self.caja, Decimal("100.00"), Decimal("0.00")
+        )
+        self.crear_movimiento(
+            "AJU-2026-00002",
+            date(2026, 12, 6),
+            self.gasto,
+            Decimal("40.00"),
+            Decimal("0.00"),
+            EstadoComprobanteChoices.ANULADO,
+        )
+
+        resp_todos = self.client.get(
+            reverse("reportes:comprobantes_json"),
+            {"fecha_desde": "2026-12-01", "fecha_hasta": "2026-12-31"},
+        )
+        self.assertEqual(resp_todos.status_code, 200)
+        totales = resp_todos.json()["totales"]
+        self.assertEqual(totales["comprobantes"], 2)
+        self.assertEqual(totales["confirmados"], 1)
+        self.assertEqual(totales["anulados"], 1)
+        self.assertEqual(totales["total_debe"], "100.00")
+        self.assertEqual(totales["total_haber"], "100.00")
+
+        resp_anulados = self.client.get(
+            reverse("reportes:comprobantes_json"),
+            {
+                "fecha_desde": "2026-12-01",
+                "fecha_hasta": "2026-12-31",
+                "estado": EstadoComprobanteChoices.ANULADO,
+            },
+        )
+        self.assertEqual(resp_anulados.status_code, 200)
+        self.assertEqual(resp_anulados.json()["totales"]["total_debe"], "40.00")
+        self.assertEqual(resp_anulados.json()["totales"]["total_haber"], "40.00")
+
+    def test_balance_general_contra_cuenta_patrimonio_mantiene_ecuacion(self):
+        perdidas_acumuladas = PlanCuenta.objects.get(codigo="3.4")
+        self.crear_movimiento(
+            "AJU-2026-00001", date(2026, 12, 1), self.caja, Decimal("500.00"), Decimal("0.00")
+        )
+        self.crear_movimiento(
+            "AJU-2026-00002",
+            date(2026, 12, 2),
+            perdidas_acumuladas,
+            Decimal("100.00"),
+            Decimal("0.00"),
+        )
+
+        respuesta = self.client.get(
+            reverse("reportes:balance_general_json"), {"fecha": "2026-12-31"}
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        cuerpo = respuesta.json()
+        self.assertEqual(cuerpo["activo"]["total"], "400.00")
+        self.assertEqual(cuerpo["patrimonio"]["total"], "400.00")
+        fila_perdida = next(
+            fila for fila in cuerpo["patrimonio"]["data"] if fila["codigo"] == "3.4"
+        )
+        self.assertEqual(fila_perdida["saldo"], "-100.00")
+        self.assertEqual(cuerpo["total_pasivo_mas_patrimonio_y_resultado"], "400.00")
+        self.assertTrue(cuerpo["balance_verificacion"])

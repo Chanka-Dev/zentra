@@ -484,7 +484,8 @@ def cuenta_crear_json(request):
 def cuenta_detalle_json(request, pk):
     cuenta = get_object_or_404(
         CuentaCartera.objects.select_related("cliente", "proveedor").prefetch_related(
-            "movimientos__registrado_por"
+            "movimientos__registrado_por",
+            "movimientos__comprobante",
         ),
         pk=pk,
     )
@@ -498,6 +499,8 @@ def cuenta_detalle_json(request, pk):
             "metodo_pago_display": mov.get_metodo_pago_display(),
             "referencia": mov.referencia,
             "observacion": mov.observacion,
+            "comprobante_id": mov.comprobante_id,
+            "comprobante_numero": mov.comprobante.numero if mov.comprobante_id else "",
             "registrado_por": mov.registrado_por.get_full_name() or mov.registrado_por.username,
         }
         for mov in cuenta.movimientos.all()
@@ -523,11 +526,19 @@ def cuenta_registrar_movimiento_json(request, pk):
         )
     cuenta = mov.cuenta
     etiqueta = "Cobro" if cuenta.tipo == TipoCarteraChoices.POR_COBRAR else "Pago"
+    data = _serializar_cuenta(cuenta)
+    comprobante_numero = mov.comprobante.numero if mov.comprobante_id else ""
+    data["comprobante_numero"] = comprobante_numero
+    mensaje = (
+        f"{etiqueta} registrado correctamente (comprobante {comprobante_numero})."
+        if comprobante_numero
+        else f"{etiqueta} registrado correctamente."
+    )
     return JsonResponse(
         {
             "ok": True,
-            "data": _serializar_cuenta(cuenta),
-            "mensaje": f"{etiqueta} registrado correctamente.",
+            "data": data,
+            "mensaje": mensaje,
         },
         status=201,
     )

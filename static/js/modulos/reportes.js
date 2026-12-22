@@ -243,12 +243,31 @@
     });
   }
 
+  function crearFilaTotalBalance(etiqueta, monto, destacar) {
+    const numero = Number(monto) || 0;
+    const tr = document.createElement("tr");
+    if (destacar) tr.className = "table-light";
+    const celdaEtiqueta = crearElemento("td", "fw-bold", etiqueta);
+    celdaEtiqueta.colSpan = 2;
+    const celdaMonto = crearElemento(
+      "td",
+      `text-end fw-bold font-mono num${numero < 0 ? " num-neg" : ""}`,
+      importe(numero)
+    );
+    tr.append(celdaEtiqueta, celdaMonto);
+    return tr;
+  }
+
   function renderizarBalance(resultados, datos) {
     renderizarIndicadores(resultados, [
       { etiqueta: "Total activo", valor: datos.activo.total, moneda: true },
       { etiqueta: "Total pasivo", valor: datos.pasivo.total, moneda: true },
       { etiqueta: "Total patrimonio", valor: datos.patrimonio.total, moneda: true },
-      { etiqueta: "Resultado del ejercicio", valor: datos.resultado_ejercicio, moneda: true },
+      {
+        etiqueta: "Resultado del ejercicio (antes de IUE)",
+        valor: datos.resultado_ejercicio,
+        moneda: true,
+      },
     ]);
 
     const cuadrado = datos.balance_verificacion === true;
@@ -262,47 +281,53 @@
       `bi ${cuadrado ? "bi-check-circle" : "bi-exclamation-triangle"}`
     );
     iconoAlerta.setAttribute("aria-hidden", "true");
+    const operador = cuadrado ? "=" : "≠";
+    const ecuacion = `Activo Bs ${importe(datos.activo.total)} ${operador} Pasivo + Patrimonio + Resultado Bs ${importe(datos.total_pasivo_mas_patrimonio_y_resultado)}`;
     alerta.append(
       iconoAlerta,
-      crearElemento("span", "fw-semibold", cuadrado ? "Balance cuadrado" : "Balance descuadrado")
+      crearElemento("span", "fw-semibold", cuadrado ? "Balance cuadrado" : "Balance descuadrado"),
+      crearElemento("span", "ms-2 small font-mono", ecuacion)
     );
     resultados.append(alerta);
 
-    const filas = [
-      ["Activo", datos.activo.data],
-      ["Pasivo", datos.pasivo.data],
-      ["Patrimonio", datos.patrimonio.data],
-    ].flatMap(([grupo, cuentas]) =>
-      cuentas.map((cuenta) => ({
-        grupo,
-        codigo: cuenta.codigo,
-        nombre: cuenta.nombre,
-        saldo: cuenta.saldo,
-      }))
-    );
-    renderizarTabla(resultados, "Saldos por cuenta", [
-      { etiqueta: "Grupo", campo: "grupo" },
+    const columnasBalance = [
       { etiqueta: "Código", campo: "codigo" },
       { etiqueta: "Cuenta", campo: "nombre" },
       { etiqueta: "Saldo (Bs)", campo: "saldo", moneda: true },
-    ], filas);
+    ];
 
-    const tfoot = resultados.lastElementChild?.querySelector("tfoot");
-    if (tfoot) {
-      const totalSaldos = filas.reduce(
-        (acumulado, fila) => acumulado + (Number(fila.saldo) || 0),
-        0
+    renderizarTabla(resultados, "Activo", columnasBalance, datos.activo.data);
+    const tfootActivo = resultados.lastElementChild?.querySelector("tfoot");
+    if (tfootActivo) {
+      tfootActivo.replaceChildren(
+        crearFilaTotalBalance("Total Activo", datos.activo.total, true)
       );
-      const filaTotal = document.createElement("tr");
-      const celdaEtiqueta = crearElemento("td", "fw-bold", "Total");
-      celdaEtiqueta.colSpan = 3;
-      const celdaMonto = crearElemento(
-        "td",
-        `text-end fw-bold font-mono num${totalSaldos < 0 ? " num-neg" : ""}`,
-        importe(totalSaldos)
+    }
+
+    renderizarTabla(resultados, "Pasivo", columnasBalance, datos.pasivo.data);
+    const tfootPasivo = resultados.lastElementChild?.querySelector("tfoot");
+    if (tfootPasivo) {
+      tfootPasivo.replaceChildren(
+        crearFilaTotalBalance("Total Pasivo", datos.pasivo.total, true)
       );
-      filaTotal.append(celdaEtiqueta, celdaMonto);
-      tfoot.replaceChildren(filaTotal);
+    }
+
+    renderizarTabla(resultados, "Patrimonio", columnasBalance, datos.patrimonio.data);
+    const tfootPatrimonio = resultados.lastElementChild?.querySelector("tfoot");
+    if (tfootPatrimonio) {
+      tfootPatrimonio.replaceChildren(
+        crearFilaTotalBalance("Total Patrimonio", datos.patrimonio.total, false),
+        crearFilaTotalBalance(
+          "Resultado del ejercicio (antes de IUE)",
+          datos.resultado_ejercicio,
+          false
+        ),
+        crearFilaTotalBalance(
+          "Total Pasivo + Patrimonio + Resultado",
+          datos.total_pasivo_mas_patrimonio_y_resultado,
+          true
+        )
+      );
     }
   }
 
@@ -362,10 +387,17 @@
       primeraFilaKpi.classList.replace("mb-4", "mb-3");
     }
 
+    const soloConfirmados = !(datos.filtros && datos.filtros.estado);
     const filaTotalesKpi = crearElemento("div", "row g-3 mb-4");
     [
-      { etiqueta: "Total debe (Bs)", valor: datos.totales.total_debe },
-      { etiqueta: "Total haber (Bs)", valor: datos.totales.total_haber },
+      {
+        etiqueta: soloConfirmados ? "Total debe confirmados (Bs)" : "Total debe (Bs)",
+        valor: datos.totales.total_debe,
+      },
+      {
+        etiqueta: soloConfirmados ? "Total haber confirmados (Bs)" : "Total haber (Bs)",
+        valor: datos.totales.total_haber,
+      },
     ].forEach((indicador) => {
       const columna = crearElemento("div", "col-12 col-md-6");
       const tarjeta = crearElemento("div", "card card-body h-100 reportes-kpi");
@@ -403,7 +435,11 @@
       const totalDebe = Number(datos.totales.total_debe) || 0;
       const totalHaber = Number(datos.totales.total_haber) || 0;
       const filaTotal = document.createElement("tr");
-      const celdaEtiqueta = crearElemento("td", "fw-bold", "Total");
+      const celdaEtiqueta = crearElemento(
+        "td",
+        "fw-bold",
+        soloConfirmados ? "Total (solo confirmados)" : "Total"
+      );
       celdaEtiqueta.colSpan = 6;
       const celdaDebe = crearElemento(
         "td",

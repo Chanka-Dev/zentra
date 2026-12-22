@@ -158,7 +158,104 @@ def crear_cuenta_cartera(datos: dict, usuario) -> CuentaCartera:
         )
 
 
-def registrar_movimiento_cartera(cuenta_id: int, datos: dict, usuario) -> MovimientoCartera:
+def _generar_comprobante_movimiento(
+    cuenta: CuentaCartera,
+    fecha: date,
+    monto: Decimal,
+    metodo_pago: str,
+    referencia: str,
+    usuario,
+):
+    """Genera y confirma el comprobante contable asociado a un cobro o pago de cartera."""
+    from comprobantes.models import TipoComprobanteChoices
+    from comprobantes.services import ErrorValidacionComprobante, crear_comprobante
+    from cuentas.models import PlanCuenta
+
+    codigo_liquidez = "1.1.1.01" if metodo_pago == MetodoPagoChoices.EFECTIVO else "1.1.1.04"
+    es_cobro = cuenta.tipo == TipoCarteraChoices.POR_COBRAR
+    codigo_contrapartida = "1.1.2.01" if es_cobro else "2.1.1"
+
+    cuentas = {
+        c.codigo: c
+        for c in PlanCuenta.objects.filter(
+            codigo__in=(codigo_liquidez, codigo_contrapartida),
+            activa=True,
+            acepta_movimientos=True,
+        )
+    }
+    faltantes = [
+        cod for cod in (codigo_liquidez, codigo_contrapartida) if cod not in cuentas
+    ]
+    if faltantes:
+        raise ErrorValidacionCartera(
+            {
+                "contabilidad": [
+                    f"Falta configurar o activar las cuentas contables requeridas: "
+                    f"{', '.join(faltantes)}."
+                ]
+            },
+            "Falta configurar el plan de cuentas para contabilizar el movimiento.",
+        )
+
+    monto_str = f"{monto:.2f}"
+    if es_cobro:
+        nombre_tercero = cuenta.cliente.nombre if cuenta.cliente_id else ""
+        datos_comp = {
+            "tipo": TipoComprobanteChoices.INGRESO,
+            "fecha": fecha.isoformat(),
+            "concepto": f"Cobro cartera {cuenta.numero_documento} - {nombre_tercero}"[:255],
+            "referencia": (referencia or cuenta.numero_documento)[:100],
+            "cliente_id": cuenta.cliente_id,
+            "confirmar": True,
+            "lineas": [
+                {
+                    "cuenta_id": cuentas[codigo_liquidez].id,
+                    "descripcion": f"Cobro {cuenta.numero_documento}",
+                    "debe": monto_str,
+                    "haber": "0.00",
+                },
+                {
+                    "cuenta_id": cuentas[codigo_contrapartida].id,
+                    "descripcion": f"Cancelación CxC {cuenta.numero_documento}",
+                    "debe": "0.00",
+                    "haber": monto_str,
+                },
+            ],
+        }
+    else:
+        nombre_tercero = cuenta.proveedor.nombre if cuenta.proveedor_id else ""
+        datos_comp = {
+            "tipo": TipoComprobanteChoices.EGRESO,
+            "fecha": fecha.isoformat(),
+            "concepto": f"Pago cartera {cuenta.numero_documento} - {nombre_tercero}"[:255],
+            "referencia": (referencia or cuenta.numero_documento)[:100],
+            "proveedor_id": cuenta.proveedor_id,
+            "confirmar": True,
+            "lineas": [
+                {
+                    "cuenta_id": cuentas[codigo_contrapartida].id,
+                    "descripcion": f"Cancelación CxP {cuenta.numero_documento}",
+                    "debe": monto_str,
+                    "haber": "0.00",
+                },
+                {
+                    "cuenta_id": cuentas[codigo_liquidez].id,
+                    "descripcion": f"Pago {cuenta.numero_documento}",
+                    "debe": "0.00",
+                    "haber": monto_str,
+                },
+            ],
+        }
+
+    try:
+        return crear_comprobante(datos_comp, usuario)
+    except ErrorValidacionComprobante as exc:
+        raise ErrorValidacionCartera(exc.errores, exc.mensaje) from exc
+
+
+def registrar_movimiento_cartera(
+    cuenta_id: int, datos: dict, usuario, *, generar_comprobante: bool = True
+) -> MovimientoCartera:
     """Registra un cobro o pago sobre una cuenta de cartera con bloqueo de fila."""
     if not isinstance(datos, dict):
         raise ErrorValidacionCartera({"general": ["El cuerpo JSON no es válido."]})
@@ -188,7 +285,12 @@ def registrar_movimiento_cartera(cuenta_id: int, datos: dict, usuario) -> Movimi
         raise ErrorValidacionCartera(errores)
 
     with transaction.atomic():
-        cuenta = CuentaCartera.objects.select_for_update().filter(pk=cuenta_id).first()
+        cuenta = (
+            CuentaCartera.objects.select_for_update(of=("self",))
+            .select_related("cliente", "proveedor")
+            .filter(pk=cuenta_id)
+            .first()
+        )
         if cuenta is None:
             raise ErrorValidacionCartera(
                 {"cuenta": ["La cuenta de cartera no existe."]},
@@ -214,6 +316,12 @@ def registrar_movimiento_cartera(cuenta_id: int, datos: dict, usuario) -> Movimi
                 "El importe supera el saldo pendiente.",
             )
 
+        comprobante = None
+        if generar_comprobante:
+            comprobante = _generar_comprobante_movimiento(
+                cuenta, fecha, monto, metodo_pago, referencia, usuario
+            )
+
         movimiento = MovimientoCartera.objects.create(
             cuenta=cuenta,
             fecha=fecha,
@@ -221,6 +329,7 @@ def registrar_movimiento_cartera(cuenta_id: int, datos: dict, usuario) -> Movimi
             metodo_pago=metodo_pago,
             referencia=referencia,
             observacion=observacion,
+            comprobante=comprobante,
             registrado_por=usuario,
         )
         cuenta.monto_pagado = (cuenta.monto_pagado + monto).quantize(Decimal("0.01"))

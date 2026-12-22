@@ -225,3 +225,118 @@ class CarteraTests(TestCase):
             CuentaCartera.objects.filter(numero_documento="CXC-2026-002").get().saldo_pendiente,
             Decimal("3000.00"),
         )
+
+    def test_movimientos_cartera_generan_comprobante_contable_confirmado(self):
+        from comprobantes.models import (
+            Comprobante,
+            EstadoComprobanteChoices,
+            TipoComprobanteChoices,
+        )
+
+        cli = Cliente.objects.create(codigo="CLI-CONT-01", nombre="Cliente Contable")
+        prov = Proveedor.objects.create(codigo="PROV-CONT-01", nombre="Proveedor Contable")
+
+        resp_cxc = self._post_json(
+            reverse("cartera:cuenta_crear"),
+            {
+                "tipo": TipoCarteraChoices.POR_COBRAR,
+                "numero_documento": "CXC-CONT-001",
+                "cliente_id": cli.id,
+                "fecha_emision": "2026-12-01",
+                "fecha_vencimiento": "2026-12-20",
+                "descripcion": "Venta contabilizada",
+                "monto_total": "1000.00",
+            },
+        )
+        self.assertEqual(resp_cxc.status_code, 201)
+        cxc_id = resp_cxc.json()["data"]["id"]
+
+        resp_efectivo = self._post_json(
+            reverse("cartera:cuenta_registrar_movimiento", args=[cxc_id]),
+            {
+                "fecha": "2026-12-05",
+                "monto": "300.00",
+                "metodo_pago": "efectivo",
+                "referencia": "REC-EF-1",
+            },
+        )
+        self.assertEqual(resp_efectivo.status_code, 201)
+        num_ef = resp_efectivo.json()["data"]["comprobante_numero"]
+        comp_ef = Comprobante.objects.get(numero=num_ef)
+        self.assertEqual(comp_ef.tipo, TipoComprobanteChoices.INGRESO)
+        self.assertEqual(comp_ef.estado, EstadoComprobanteChoices.CONFIRMADO)
+        self.assertEqual(comp_ef.total_debe, Decimal("300.00"))
+        self.assertEqual(comp_ef.total_haber, Decimal("300.00"))
+        self.assertEqual(
+            set(comp_ef.lineas.values_list("cuenta__codigo", "debe", "haber")),
+            {
+                ("1.1.1.01", Decimal("300.00"), Decimal("0.00")),
+                ("1.1.2.01", Decimal("0.00"), Decimal("300.00")),
+            },
+        )
+
+        resp_transf = self._post_json(
+            reverse("cartera:cuenta_registrar_movimiento", args=[cxc_id]),
+            {
+                "fecha": "2026-12-06",
+                "monto": "700.00",
+                "metodo_pago": "transferencia",
+                "referencia": "TRF-2",
+            },
+        )
+        self.assertEqual(resp_transf.status_code, 201)
+        num_tr = resp_transf.json()["data"]["comprobante_numero"]
+        comp_tr = Comprobante.objects.get(numero=num_tr)
+        self.assertEqual(comp_tr.tipo, TipoComprobanteChoices.INGRESO)
+        self.assertEqual(comp_tr.estado, EstadoComprobanteChoices.CONFIRMADO)
+        self.assertEqual(
+            set(comp_tr.lineas.values_list("cuenta__codigo", "debe", "haber")),
+            {
+                ("1.1.1.04", Decimal("700.00"), Decimal("0.00")),
+                ("1.1.2.01", Decimal("0.00"), Decimal("700.00")),
+            },
+        )
+
+        resp_cxp = self._post_json(
+            reverse("cartera:cuenta_crear"),
+            {
+                "tipo": TipoCarteraChoices.POR_PAGAR,
+                "numero_documento": "CXP-CONT-001",
+                "proveedor_id": prov.id,
+                "fecha_emision": "2026-12-02",
+                "fecha_vencimiento": "2026-12-25",
+                "descripcion": "Compra contabilizada",
+                "monto_total": "450.00",
+            },
+        )
+        self.assertEqual(resp_cxp.status_code, 201)
+        cxp_id = resp_cxp.json()["data"]["id"]
+
+        resp_pago = self._post_json(
+            reverse("cartera:cuenta_registrar_movimiento", args=[cxp_id]),
+            {
+                "fecha": "2026-12-07",
+                "monto": "450.00",
+                "metodo_pago": "cheque",
+                "referencia": "CHQ-9",
+            },
+        )
+        self.assertEqual(resp_pago.status_code, 201)
+        num_pg = resp_pago.json()["data"]["comprobante_numero"]
+        comp_pg = Comprobante.objects.get(numero=num_pg)
+        self.assertEqual(comp_pg.tipo, TipoComprobanteChoices.EGRESO)
+        self.assertEqual(comp_pg.estado, EstadoComprobanteChoices.CONFIRMADO)
+        self.assertEqual(comp_pg.total_debe, Decimal("450.00"))
+        self.assertEqual(comp_pg.total_haber, Decimal("450.00"))
+        self.assertEqual(
+            set(comp_pg.lineas.values_list("cuenta__codigo", "debe", "haber")),
+            {
+                ("2.1.1", Decimal("450.00"), Decimal("0.00")),
+                ("1.1.1.04", Decimal("0.00"), Decimal("450.00")),
+            },
+        )
+
+        detalle = self.client.get(reverse("cartera:cuenta_detalle", args=[cxc_id]))
+        self.assertEqual(detalle.status_code, 200)
+        numeros_mov = {m["comprobante_numero"] for m in detalle.json()["data"]["movimientos"]}
+        self.assertEqual(numeros_mov, {num_ef, num_tr})
