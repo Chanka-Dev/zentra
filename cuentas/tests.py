@@ -104,3 +104,101 @@ class PlanCuentasViewTests(TestCase):
                     valor_serializado,
                     json.loads(json.dumps(valor_esperado)),
                 )
+
+    def test_superusuario_con_rol_consulta_puede_editar_plan_cuentas(self):
+        usuario = Usuario.objects.create_user(
+            username="superuser_consulta_cuentas",
+            rol=Usuario.Rol.CONSULTA,
+            is_superuser=True,
+        )
+        self.client.force_login(usuario)
+
+        respuesta = self.client.get(reverse("cuentas:plan_cuentas"))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.context["puede_editar"])
+        self.assertIn("Acciones", respuesta.context["encabezados_tabla"])
+
+    def test_no_permite_alterar_atributos_contables_de_cuenta_con_movimientos(self):
+        from datetime import date
+        from decimal import Decimal
+
+        from comprobantes.models import (
+            Comprobante,
+            ComprobanteLinea,
+            EstadoComprobanteChoices,
+            TipoComprobanteChoices,
+        )
+
+        contador = Usuario.objects.create_user(
+            username="contador_edicion_cuenta",
+            rol=Usuario.Rol.CONTADOR,
+        )
+        caja = PlanCuenta.objects.get(codigo="1.1.1.01")
+        capital = PlanCuenta.objects.get(codigo="3.1")
+        comprobante = Comprobante.objects.create(
+            numero="APE-2026-90001",
+            correlativo=90001,
+            gestion=2026,
+            tipo=TipoComprobanteChoices.APERTURA,
+            fecha=date(2026, 12, 1),
+            concepto="Asiento prueba bloqueo edición",
+            estado=EstadoComprobanteChoices.CONFIRMADO,
+            total_debe=Decimal("100.00"),
+            total_haber=Decimal("100.00"),
+            creado_por=contador,
+            confirmado_por=contador,
+        )
+        ComprobanteLinea.objects.create(
+            comprobante=comprobante,
+            orden=1,
+            cuenta=caja,
+            debe=Decimal("100.00"),
+            haber=Decimal("0.00"),
+        )
+        ComprobanteLinea.objects.create(
+            comprobante=comprobante,
+            orden=2,
+            cuenta=capital,
+            debe=Decimal("0.00"),
+            haber=Decimal("100.00"),
+        )
+
+        self.client.force_login(contador)
+        url_editar = reverse("cuentas:plan_cuenta_editar", args=[caja.pk])
+        base = {
+            "codigo": caja.codigo,
+            "nombre": caja.nombre,
+            "tipo_cuenta": caja.tipo_cuenta,
+            "subtipo": caja.subtipo,
+            "nivel": caja.nivel,
+            "acepta_movimientos": True,
+            "naturaleza": caja.naturaleza,
+            "cuenta_padre": caja.cuenta_padre_id,
+        }
+
+        for campo, valor in (
+            ("codigo", "1.1.1.99"),
+            ("tipo_cuenta", TipoCuentaChoices.PASIVO),
+            ("naturaleza", NaturalezaCuentaChoices.ACREEDORA),
+            ("acepta_movimientos", False),
+        ):
+            with self.subTest(campo=campo):
+                payload = dict(base, **{campo: valor})
+                resp = self.client.post(
+                    url_editar,
+                    data=json.dumps(payload),
+                    content_type="application/json",
+                )
+                self.assertEqual(resp.status_code, 400)
+                self.assertIn(campo, resp.json()["errores"])
+
+        payload_nombre = dict(base, nombre="CAJA MONEDA NACIONAL PRINCIPAL")
+        resp_ok = self.client.post(
+            url_editar,
+            data=json.dumps(payload_nombre),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_ok.status_code, 200)
+        caja.refresh_from_db()
+        self.assertEqual(caja.nombre, "CAJA MONEDA NACIONAL PRINCIPAL")

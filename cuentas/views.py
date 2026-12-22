@@ -43,7 +43,9 @@ class PlanCuentasView(RolRequeridoMixin, TemplateView):
         contexto["tipos_cuenta"] = TipoCuentaChoices.choices
         contexto["subtipos"] = PlanCuentaForm.base_fields["subtipo"].choices
         contexto["naturalezas"] = NaturalezaCuentaChoices.choices
-        contexto["puede_editar"] = self.request.user.rol in ROLES_ESCRITURA
+        contexto["puede_editar"] = bool(
+            self.request.user.is_superuser or self.request.user.rol in ROLES_ESCRITURA
+        )
         contexto["encabezados_tabla"] = (
             "Código",
             "Nombre",

@@ -39,6 +39,7 @@ class PlanCuentaForm(forms.ModelForm):
         nivel = datos.get("nivel")
         tipo_cuenta = datos.get("tipo_cuenta")
         subtipo = datos.get("subtipo")
+        naturaleza = datos.get("naturaleza")
         acepta_movimientos = datos.get("acepta_movimientos")
 
         codigo_padre = codigo.rpartition(".")[0] if "." in codigo else ""
@@ -82,5 +83,29 @@ class PlanCuentaForm(forms.ModelForm):
                 "codigo",
                 "No se puede cambiar el código de una cuenta que tiene subcuentas.",
             )
+        if self.instance.pk and self.instance.lineas_comprobante.exists():
+            if codigo and codigo != self.instance.codigo:
+                self.add_error(
+                    "codigo",
+                    "No se puede cambiar el código de una cuenta que ya tiene "
+                    "movimientos contables.",
+                )
+            if tipo_cuenta and tipo_cuenta != self.instance.tipo_cuenta:
+                self.add_error(
+                    "tipo_cuenta",
+                    "No se puede cambiar el tipo de una cuenta que ya tiene "
+                    "movimientos contables.",
+                )
+            if naturaleza and naturaleza != self.instance.naturaleza:
+                self.add_error(
+                    "naturaleza",
+                    "No se puede cambiar la naturaleza de una cuenta que ya tiene "
+                    "movimientos contables.",
+                )
+            if not acepta_movimientos:
+                self.add_error(
+                    "acepta_movimientos",
+                    "Una cuenta con movimientos contables debe seguir aceptando movimientos.",
+                )
 
         return datos

@@ -264,7 +264,7 @@
         );
         const $tbody = $("#detalle-cuenta-movimientos").empty();
         if (!d.movimientos || d.movimientos.length === 0) {
-          $tbody.append('<tr><td colspan="5" class="text-center text-muted py-3">Sin cobros ni pagos registrados.</td></tr>');
+          $tbody.append('<tr><td colspan="6" class="text-center text-muted py-3">Sin cobros ni pagos registrados.</td></tr>');
         } else {
           d.movimientos.forEach(function (m) {
             $tbody.append(
@@ -272,6 +272,7 @@
                 $("<td/>").text(m.fecha),
                 $("<td/>").text(m.metodo_pago_display),
                 $("<td/>").text(m.referencia || "—"),
+                $("<td/>", { class: "font-monospace small" }).text(m.comprobante_numero || "—"),
                 $("<td/>").text(m.registrado_por),
                 $("<td/>", { class: "text-end font-monospace" }).html(window.Contable.moneda(m.monto))
               )
