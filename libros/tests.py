@@ -328,6 +328,46 @@ class LibroDiarioApiTests(TestCase):
         self.assertEqual(invalido.status_code, 400)
         self.assertIn("tipo", invalido.json()["errores"])
 
+    def test_diario_ordena_lineas_debe_antes_que_haber(self):
+        comp = Comprobante.objects.create(
+            numero="TRA-2026-00099",
+            correlativo=99,
+            gestion=2026,
+            tipo=TipoComprobanteChoices.TRASPASO,
+            fecha=date(2026, 12, 15),
+            concepto="Asiento desordenado",
+            estado=EstadoComprobanteChoices.CONFIRMADO,
+            total_debe=Decimal("100.00"),
+            total_haber=Decimal("100.00"),
+            creado_por=self.usuario,
+            confirmado_por=self.usuario,
+        )
+        ComprobanteLinea.objects.create(
+            comprobante=comp,
+            orden=1,
+            cuenta=self.cuenta_haber,
+            descripcion="Linea haber primero",
+            debe=Decimal("0.00"),
+            haber=Decimal("100.00"),
+        )
+        ComprobanteLinea.objects.create(
+            comprobante=comp,
+            orden=2,
+            cuenta=self.cuenta_debe,
+            descripcion="Linea debe despues",
+            debe=Decimal("100.00"),
+            haber=Decimal("0.00"),
+        )
+
+        resp = self.client.get(
+            reverse("libros:diario_json"),
+            {"fecha_desde": "2026-12-15", "fecha_hasta": "2026-12-15"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        lineas = resp.json()["data"][0]["lineas"]
+        self.assertGreater(Decimal(lineas[0]["debe"]), Decimal("0.00"))
+        self.assertGreater(Decimal(lineas[1]["haber"]), Decimal("0.00"))
+
     def test_endpoint_requiere_autenticacion(self):
         self.client.logout()
 

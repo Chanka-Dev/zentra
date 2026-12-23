@@ -1046,3 +1046,7 @@ header.navbar :where(a, button):focus-visible {
   color: #FFFFFF !important;
   font-size: 1.05rem;
 }
+
+.asiento-cuenta-haber {
+  padding-left: 1.75rem !important;
+}

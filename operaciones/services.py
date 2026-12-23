@@ -1202,8 +1202,9 @@ def registrar_venta(datos: dict, usuario) -> Venta:
 
     cubetas_ingreso = _reconciliar_cubetas(cubetas_ingreso, subtotal_neto)
 
-    # Construcción del asiento contable cuadrado (partida doble exacta).
-    lineas_asiento = []
+    # Construcción del asiento contable cuadrado (DEBE primero, HABER después).
+    lineas_debe = []
+    lineas_haber = []
     if condicion_pago == CondicionPagoChoices.CREDITO:
         cuenta_cobro = _obtener_cuenta(CUENTA_CXC)
         tipo_comp = TipoComprobanteChoices.TRASPASO
@@ -1213,7 +1214,7 @@ def registrar_venta(datos: dict, usuario) -> Venta:
         tipo_comp = TipoComprobanteChoices.INGRESO
         desc_cobro = f"Cobro {venta.get_metodo_pago_display().lower()} venta {numero}"
 
-    lineas_asiento.append(
+    lineas_debe.append(
         {
             "cuenta_id": cuenta_cobro.id,
             "descripcion": desc_cobro[:255],
@@ -1223,7 +1224,7 @@ def registrar_venta(datos: dict, usuario) -> Venta:
     )
 
     for cuenta_id, monto in cubetas_ingreso.items():
-        lineas_asiento.append(
+        lineas_haber.append(
             {
                 "cuenta_id": cuenta_id,
                 "descripcion": f"Ingreso por venta {numero}",
@@ -1234,7 +1235,7 @@ def registrar_venta(datos: dict, usuario) -> Venta:
 
     if con_factura and iva > CERO:
         cuenta_debito_iva = _obtener_cuenta(CUENTA_DEBITO_FISCAL_IVA)
-        lineas_asiento.append(
+        lineas_haber.append(
             {
                 "cuenta_id": cuenta_debito_iva.id,
                 "descripcion": f"Débito Fiscal IVA 13% venta {numero}",
@@ -1246,7 +1247,7 @@ def registrar_venta(datos: dict, usuario) -> Venta:
     if con_factura and it > CERO:
         cuenta_gasto_it = _obtener_cuenta(CUENTA_GASTO_IT)
         cuenta_it_pagar = _obtener_cuenta(CUENTA_IT_POR_PAGAR)
-        lineas_asiento.append(
+        lineas_debe.append(
             {
                 "cuenta_id": cuenta_gasto_it.id,
                 "descripcion": f"Gasto IT 3% venta {numero}",
@@ -1254,7 +1255,7 @@ def registrar_venta(datos: dict, usuario) -> Venta:
                 "haber": CERO,
             }
         )
-        lineas_asiento.append(
+        lineas_haber.append(
             {
                 "cuenta_id": cuenta_it_pagar.id,
                 "descripcion": f"IT por pagar 3% venta {numero}",
@@ -1265,7 +1266,7 @@ def registrar_venta(datos: dict, usuario) -> Venta:
 
     if costo_total_peps > CERO:
         for cuenta_id, monto in cubetas_cmv.items():
-            lineas_asiento.append(
+            lineas_debe.append(
                 {
                     "cuenta_id": cuenta_id,
                     "descripcion": f"Costo de mercaderías vendidas {numero}",
@@ -1274,7 +1275,7 @@ def registrar_venta(datos: dict, usuario) -> Venta:
                 }
             )
         for cuenta_id, monto in cubetas_inv.items():
-            lineas_asiento.append(
+            lineas_haber.append(
                 {
                     "cuenta_id": cuenta_id,
                     "descripcion": f"Salida PEPS inventario venta {numero}",
@@ -1282,6 +1283,8 @@ def registrar_venta(datos: dict, usuario) -> Venta:
                     "haber": monto,
                 }
             )
+
+    lineas_asiento = lineas_debe + lineas_haber
 
     comprobante = _crear_comprobante_operacion(
         {

@@ -517,6 +517,55 @@ class OperacionesIntegracionTests(TestCase):
         self.assertEqual(body["resumen"]["saldo_final_cant"], "11.00")
         self.assertEqual(body["resumen"]["saldo_final_total"], "160.00")
 
+    def test_venta_pos_genera_asiento_con_debe_antes_que_haber(self):
+        ingresar_lote(
+            producto=self.producto,
+            cantidad=Decimal("5.00"),
+            costo_unitario_neto=Decimal("10.00"),
+            fecha_ingreso=date(2026, 12, 1),
+            usuario=self.contador,
+            referencia="COMP-2026-00050",
+        )
+        venta = registrar_venta(
+            {
+                "fecha": "2026-12-18",
+                "condicion_pago": "contado",
+                "metodo_pago": "efectivo",
+                "con_factura": True,
+                "detalles": [
+                    {
+                        "producto_id": self.producto.id,
+                        "cantidad": "2.00",
+                        "precio_unitario": "25.00",
+                    }
+                ],
+            },
+            self.contador,
+        )
+        comp = venta.comprobante
+        lineas_bd = list(comp.lineas.order_by("orden", "id"))
+        banderas_bd = [0 if linea.debe > Decimal("0.00") else 1 for linea in lineas_bd]
+        self.assertEqual(banderas_bd, sorted(banderas_bd))
+
+        resp_det = self.client.get(reverse("comprobantes:detalle_json", args=(comp.id,)))
+        self.assertEqual(resp_det.status_code, 200)
+        lineas_det = resp_det.json()["data"]["lineas"]
+        banderas_det = [
+            0 if Decimal(linea["debe"]) > Decimal("0.00") else 1 for linea in lineas_det
+        ]
+        self.assertEqual(banderas_det, sorted(banderas_det))
+
+        resp_diario = self.client.get(
+            reverse("libros:diario_json"),
+            {"fecha_desde": "2026-12-18", "fecha_hasta": "2026-12-18"},
+        )
+        self.assertEqual(resp_diario.status_code, 200)
+        lineas_diario = resp_diario.json()["data"][0]["lineas"]
+        banderas_diario = [
+            0 if Decimal(linea["debe"]) > Decimal("0.00") else 1 for linea in lineas_diario
+        ]
+        self.assertEqual(banderas_diario, sorted(banderas_diario))
+
     def test_js_operaciones_no_duplica_prefijo_moneda(self):
         from pathlib import Path
 

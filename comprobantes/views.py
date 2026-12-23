@@ -117,7 +117,11 @@ def _serializar_comprobante(comprobante, incluir_lineas=False):
         "motivo_anulacion": comprobante.motivo_anulacion,
     }
     if incluir_lineas:
-        datos["lineas"] = [_serializar_linea(linea) for linea in comprobante.lineas.all()]
+        lineas_ordenadas = sorted(
+            comprobante.lineas.all(),
+            key=lambda linea: (0 if linea.debe > 0 else 1, linea.orden, linea.id),
+        )
+        datos["lineas"] = [_serializar_linea(linea) for linea in lineas_ordenadas]
     return datos
 
 

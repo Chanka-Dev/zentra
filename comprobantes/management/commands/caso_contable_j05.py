@@ -34,7 +34,7 @@ CASO_CONTABLE_J05 = (
     (
         "J05-005",
         9,
-        "egreso",
+        "traspaso",
         "Compra de mercaderia a credito",
         "proveedor",
         (("1.1.3.04", "20000.00", "0.00"), ("2.1.1", "0.00", "20000.00")),
@@ -58,7 +58,7 @@ CASO_CONTABLE_J05 = (
     (
         "J05-008",
         9,
-        "egreso",
+        "traspaso",
         "Costo de mercaderia de la venta J05-007",
         None,
         (("6.1", "4800.00", "0.00"), ("1.1.3.04", "0.00", "4800.00")),
@@ -66,7 +66,7 @@ CASO_CONTABLE_J05 = (
     (
         "J05-009",
         9,
-        "ingreso",
+        "traspaso",
         "Venta a credito a cliente",
         "cliente",
         (("1.1.2.01", "5500.00", "0.00"), ("5.1.1.01", "0.00", "5500.00")),
@@ -74,7 +74,7 @@ CASO_CONTABLE_J05 = (
     (
         "J05-010",
         9,
-        "egreso",
+        "traspaso",
         "Costo de mercaderia de la venta J05-009",
         None,
         (("6.1", "3300.00", "0.00"), ("1.1.3.04", "0.00", "3300.00")),
@@ -82,7 +82,7 @@ CASO_CONTABLE_J05 = (
     (
         "J05-011",
         10,
-        "traspaso",
+        "ingreso",
         "Cobro parcial de cuenta por cobrar por banco",
         "cliente",
         (("1.1.1.04", "3000.00", "0.00"), ("1.1.2.01", "0.00", "3000.00")),
@@ -98,7 +98,7 @@ CASO_CONTABLE_J05 = (
     (
         "J05-013",
         10,
-        "egreso",
+        "traspaso",
         "Costo de mercaderia de la venta J05-012",
         None,
         (("6.1", "6300.00", "0.00"), ("1.1.3.04", "0.00", "6300.00")),
@@ -130,7 +130,7 @@ CASO_CONTABLE_J05 = (
     (
         "J05-017",
         11,
-        "egreso",
+        "traspaso",
         "Devengamiento de sueldos del periodo",
         None,
         (("6.4.2.02", "4000.00", "0.00"), ("2.1.5.01", "0.00", "4000.00")),
@@ -162,7 +162,7 @@ CASO_CONTABLE_J05 = (
     (
         "J05-021",
         13,
-        "ingreso",
+        "traspaso",
         "Venta a credito a cliente",
         "cliente",
         (("1.1.2.01", "4200.00", "0.00"), ("5.1.1.01", "0.00", "4200.00")),
@@ -170,7 +170,7 @@ CASO_CONTABLE_J05 = (
     (
         "J05-022",
         13,
-        "egreso",
+        "traspaso",
         "Costo de mercaderia de la venta J05-021",
         None,
         (("6.1", "2520.00", "0.00"), ("1.1.3.04", "0.00", "2520.00")),
@@ -178,7 +178,7 @@ CASO_CONTABLE_J05 = (
     (
         "J05-023",
         13,
-        "traspaso",
+        "ingreso",
         "Cobro parcial de cliente en efectivo",
         "cliente",
         (("1.1.1.01", "3500.00", "0.00"), ("1.1.2.01", "0.00", "3500.00")),
@@ -194,7 +194,7 @@ CASO_CONTABLE_J05 = (
     (
         "J05-025",
         14,
-        "egreso",
+        "traspaso",
         "Compra de mercaderia adicional a credito",
         "proveedor",
         (("1.1.3.04", "5000.00", "0.00"), ("2.1.1", "0.00", "5000.00")),

@@ -111,7 +111,7 @@ def diario_json(request):
             fecha__lte=fecha_hasta,
         )
         .prefetch_related("lineas__cuenta")
-        .order_by("fecha", "correlativo", "id")
+        .order_by("fecha", "id")
     )
     if tipo:
         comprobantes = comprobantes.filter(tipo=tipo)
@@ -129,7 +129,13 @@ def diario_json(request):
             "referencia": comprobante.referencia,
             "total_debe": f"{comprobante.total_debe:.2f}",
             "total_haber": f"{comprobante.total_haber:.2f}",
-            "lineas": [_serializar_linea(linea) for linea in comprobante.lineas.all()],
+            "lineas": [
+                _serializar_linea(linea)
+                for linea in sorted(
+                    comprobante.lineas.all(),
+                    key=lambda linea: (0 if linea.debe > 0 else 1, linea.orden, linea.id),
+                )
+            ],
         }
         for comprobante in comprobantes
     ]

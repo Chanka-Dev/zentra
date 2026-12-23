@@ -171,6 +171,9 @@
         tdCod.append(code);
 
         const tdCta = document.createElement("td");
+        if (Number(linea.haber) > 0 && Number(linea.debe) === 0) {
+          tdCta.classList.add("asiento-cuenta-haber");
+        }
         tdCta.textContent = linea.cuenta_nombre;
         const desc = typeof linea.descripcion === "string" ? linea.descripcion.trim() : "";
         if (desc && desc !== String(comprobante.concepto || "").trim()) {

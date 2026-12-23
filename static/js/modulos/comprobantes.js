@@ -109,6 +109,7 @@
     });
 
     const tabla = window.Contable.tabla("#tabla-comprobantes", urls.datos, columnas, {
+      order: [[1, "desc"], [0, "desc"]],
       filtros: {
         "#filtro-tipo-comprobante": "tipo",
         "#filtro-estado-comprobante": "estado",
@@ -148,19 +149,30 @@
         $("#detalle-total-haber").text(window.Contable.moneda(comprobante.total_haber));
         const $lineas = $("#detalle-lineas").empty();
         comprobante.lineas.forEach(function (linea) {
-          const $fila = $("<tr/>");
-          $fila.append(
-            $("<td/>").append(
-              $("<span/>", { class: "font-mono" }).text(linea.cuenta_codigo),
-              $("<span/>").text(" - " + linea.cuenta_nombre)
-            ),
+          const esHaber = Number(linea.haber) > 0 && Number(linea.debe) === 0;
+          const $tdCuenta = $("<td/>", {
+            class: esHaber ? "asiento-cuenta-haber" : "",
+          }).append(
+            $("<span/>", { class: "font-mono" }).text(linea.cuenta_codigo),
+            $("<span/>").text(" - " + linea.cuenta_nombre)
+          );
+          const $tdDebe = $("<td/>", { class: "text-end num" });
+          if (Number(linea.debe) > 0) {
+            $tdDebe.append($("<strong/>").text(window.Contable.moneda(linea.debe)));
+          } else {
+            $tdDebe.addClass("text-muted").text("-");
+          }
+          const $tdHaber = $("<td/>", { class: "text-end num" });
+          if (Number(linea.haber) > 0) {
+            $tdHaber.append($("<strong/>").text(window.Contable.moneda(linea.haber)));
+          } else {
+            $tdHaber.addClass("text-muted").text("-");
+          }
+          const $fila = $("<tr/>").append(
+            $tdCuenta,
             $("<td/>").text(linea.descripcion || "—"),
-            $("<td/>", { class: "text-end num" }).text(
-              window.Contable.moneda(linea.debe)
-            ),
-            $("<td/>", { class: "text-end num" }).text(
-              window.Contable.moneda(linea.haber)
-            )
+            $tdDebe,
+            $tdHaber
           );
           $lineas.append($fila);
         });
