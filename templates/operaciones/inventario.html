@@ -11,12 +11,10 @@
   data-hoy="{{ hoy }}"
   data-url-resumen="{% url 'operaciones:inventario_resumen' %}"
   data-url-productos-datos="{% url 'operaciones:productos_datos' %}"
-  data-url-productos-catalogo="{% url 'operaciones:productos_catalogo' %}"
   data-url-producto-crear="{% url 'operaciones:producto_crear' %}"
   data-url-producto-editar-tpl="{% url 'operaciones:producto_editar' 0 %}"
   data-url-producto-estado-tpl="{% url 'operaciones:producto_estado' 0 %}"
   data-url-lotes-datos="{% url 'operaciones:lotes_datos' %}"
-  data-url-lote-ingresar="{% url 'operaciones:lote_ingresar' %}"
   data-url-lote-ajustar-tpl="{% url 'operaciones:lote_ajustar' 0 %}"
   data-url-lote-merma-tpl="{% url 'operaciones:lote_merma' 0 %}"
   data-url-kardex-datos="{% url 'operaciones:kardex_datos' %}"
@@ -28,9 +26,9 @@
     </div>
     {% if puede_editar %}
     <div class="d-flex flex-wrap gap-2">
-      <button type="button" id="btn-ingresar-lote" class="btn btn-outline-primary">
-        <i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>Ingresar lote
-      </button>
+      <a href="{% url 'operaciones:compras' %}" class="btn btn-outline-primary">
+        <i class="bi bi-cart-plus me-1" aria-hidden="true"></i>Registrar compra
+      </a>
       <button type="button" id="btn-nuevo-producto" class="btn btn-primary">
         <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo producto
       </button>
@@ -300,59 +298,6 @@
   </div>
 </div>
 
-<!-- Modal Ingresar Lote Manual -->
-<div class="modal fade" id="modalLote" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog">
-    <form id="form-lote" class="modal-content" novalidate>
-      <div class="modal-header">
-        <h2 class="modal-title h5">Ingresar lote de inventario</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-      </div>
-      <div class="modal-body">
-        <div class="row g-3">
-          <div class="col-12">
-            <label for="lote-producto" class="form-label">Producto *</label>
-            <select id="lote-producto" class="form-select" required></select>
-          </div>
-          <div class="col-12">
-            <label for="lote-proveedor" class="form-label">Proveedor (opcional)</label>
-            <select id="lote-proveedor" class="form-select">
-              <option value="">Sin proveedor</option>
-              {% for prov in proveedores %}
-                <option value="{{ prov.id }}">{{ prov.nombre }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="col-md-6">
-            <label for="lote-cantidad" class="form-label">Cantidad *</label>
-            <input type="number" step="0.01" min="0.01" id="lote-cantidad" class="form-control" required>
-          </div>
-          <div class="col-md-6">
-            <label for="lote-costo" class="form-label">Costo unitario neto (Bs) *</label>
-            <input type="number" step="0.01" min="0" id="lote-costo" class="form-control" required>
-          </div>
-          <div class="col-md-6">
-            <label for="lote-fecha-ingreso" class="form-label">Fecha de ingreso *</label>
-            <input type="date" id="lote-fecha-ingreso" class="form-control" value="{{ hoy }}" required>
-          </div>
-          <div class="col-md-6">
-            <label for="lote-fecha-caducidad" class="form-label">Fecha caducidad</label>
-            <input type="date" id="lote-fecha-caducidad" class="form-control">
-          </div>
-          <div class="col-12">
-            <label for="lote-observacion" class="form-label">Observación</label>
-            <input type="text" id="lote-observacion" class="form-control" maxlength="255" placeholder="Ej: Inventario inicial">
-          </div>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-        <button type="submit" class="btn btn-primary">Registrar ingreso</button>
-      </div>
-    </form>
-  </div>
-</div>
-
 <!-- Modal Ajustar Lote -->
 <div class="modal fade" id="modalAjuste" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog">
@@ -414,5 +359,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/modulos/inventario.js' %}?v=1.0.3"></script>
+<script src="{% static 'js/modulos/inventario.js' %}?v=1.0.5"></script>
 {% endblock %}

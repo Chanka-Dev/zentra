@@ -13,6 +13,7 @@
   data-url-resumen="{% url 'operaciones:compras_resumen' %}"
   data-url-datos="{% url 'operaciones:compras_datos' %}"
   data-url-catalogo="{% url 'operaciones:productos_catalogo' %}"
+  data-url-producto-crear="{% url 'operaciones:producto_crear' %}"
   data-url-crear="{% url 'operaciones:compra_crear' %}"
   data-url-detalle-tpl="{% url 'operaciones:compra_detalle' 0 %}"
   data-url-recibir-tpl="{% url 'operaciones:compra_recibir' 0 %}"
@@ -166,11 +167,18 @@
           </div>
         </div>
 
-        <div class="d-flex justify-content-between align-items-center mb-2">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
           <h3 class="h6 mb-0">Detalle de productos</h3>
-          <button type="button" id="btn-agregar-linea-compra" class="btn btn-outline-primary btn-sm">
-            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Agregar línea
-          </button>
+          <div class="d-flex flex-wrap gap-2">
+            {% if puede_editar %}
+            <button type="button" id="btn-compra-nuevo-producto" class="btn btn-outline-success btn-sm">
+              <i class="bi bi-box-seam me-1" aria-hidden="true"></i>Nuevo producto
+            </button>
+            {% endif %}
+            <button type="button" id="btn-agregar-linea-compra" class="btn btn-outline-primary btn-sm">
+              <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Agregar línea
+            </button>
+          </div>
         </div>
         <div class="table-responsive mb-3">
           <table class="table table-bordered align-middle mb-0" id="tabla-lineas-compra">
@@ -220,6 +228,65 @@
   </div>
 </div>
 
+<!-- Modal Nuevo Producto Rápido (Compras) -->
+<div class="modal fade" id="modalNuevoProductoCompra" tabindex="-1" aria-labelledby="modalNuevoProductoCompraTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <form id="form-compra-nuevo-producto" class="modal-content" novalidate>
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="modalNuevoProductoCompraTitulo">
+          <i class="bi bi-box-seam me-1" aria-hidden="true"></i>Nuevo producto rápido
+        </h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div id="comp-prod-errores" class="alert alert-danger small d-none" role="alert"></div>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label for="comp-prod-codigo" class="form-label small mb-1">Código *</label>
+            <input type="text" id="comp-prod-codigo" class="form-control form-control-sm font-mono" maxlength="30" required>
+          </div>
+          <div class="col-md-8">
+            <label for="comp-prod-nombre" class="form-label small mb-1">Nombre *</label>
+            <input type="text" id="comp-prod-nombre" class="form-control form-control-sm" maxlength="180" required>
+          </div>
+          <div class="col-md-6">
+            <label for="comp-prod-categoria" class="form-label small mb-1">Categoría</label>
+            <input type="text" id="comp-prod-categoria" class="form-control form-control-sm" maxlength="80" value="General">
+          </div>
+          <div class="col-md-6">
+            <label for="comp-prod-unidad" class="form-label small mb-1">Unidad de medida</label>
+            <input type="text" id="comp-prod-unidad" class="form-control form-control-sm" maxlength="20" value="unidad">
+          </div>
+          <div class="col-md-4">
+            <label for="comp-prod-precio-compra" class="form-label small mb-1">Precio compra ref. (Bs)</label>
+            <input type="number" step="0.01" min="0" id="comp-prod-precio-compra" class="form-control form-control-sm" value="0.00">
+          </div>
+          <div class="col-md-4">
+            <label for="comp-prod-precio-venta" class="form-label small mb-1">Precio venta (Bs) *</label>
+            <input type="number" step="0.01" min="0.01" id="comp-prod-precio-venta" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-4">
+            <label for="comp-prod-stock-min" class="form-label small mb-1">Stock mínimo</label>
+            <input type="number" step="0.01" min="0" id="comp-prod-stock-min" class="form-control form-control-sm" value="5.00">
+          </div>
+          <div class="col-12">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="comp-prod-perecedero">
+              <label class="form-check-label small" for="comp-prod-perecedero">Producto perecedero (controlar caducidad en lotes)</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" id="btn-comp-guardar-producto" class="btn btn-success btn-sm">
+          <i class="bi bi-check2 me-1" aria-hidden="true"></i>Guardar y agregar
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- Modal Detalle Compra -->
 <div class="modal fade" id="modalDetalleCompra" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-lg">
@@ -262,5 +329,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/modulos/compras.js' %}"></script>
+<script src="{% static 'js/modulos/compras.js' %}?v=1.0.5"></script>
 {% endblock %}

@@ -36,7 +36,6 @@ from .services import (
     anular_compra,
     anular_venta,
     crear_compra,
-    ingresar_lote,
     recibir_compra,
     registrar_merma_lote,
     registrar_venta,
@@ -160,7 +159,6 @@ class InventarioView(RolRequeridoMixin, TemplateView):
         usuario = self.request.user
         contexto["puede_editar"] = usuario.is_superuser or usuario.rol in ROLES_ESCRITURA
         contexto["productos_filtro"] = Producto.objects.order_by("nombre")
-        contexto["proveedores"] = Proveedor.objects.filter(activo=True).order_by("nombre")
         contexto["hoy"] = timezone.localdate().isoformat()
         return contexto
 
@@ -408,71 +406,6 @@ def lotes_datos(request):
             "proveedor__nombre",
         ),
         transformar=transformar,
-    )
-
-
-@require_POST
-@rol_requerido(*ROLES_ESCRITURA)
-def lote_ingresar(request):
-    datos = _parsear_json(request)
-    if datos is None:
-        return _respuesta_error({"general": ["El cuerpo JSON no es válido."]}, "JSON inválido.")
-    errores: dict[str, list[str]] = {}
-    producto_id = _parsear_entero_positivo(datos.get("producto_id"))
-    producto = Producto.objects.filter(pk=producto_id, activo=True).first() if producto_id else None
-    if producto is None:
-        errores["producto_id"] = ["Selecciona un producto activo."]
-
-    cantidad, err_cant = _parsear_decimal(datos.get("cantidad"), "cantidad")
-    if err_cant:
-        errores["cantidad"] = [err_cant]
-
-    costo_u, err_costo = _parsear_decimal(
-        datos.get("costo_unitario"), "costo unitario neto", permitir_cero=True
-    )
-    if err_costo:
-        errores["costo_unitario"] = [err_costo]
-
-    fecha_ingreso, err_fi = _parsear_fecha(
-        datos.get("fecha_ingreso") or timezone.localdate().isoformat(), "ingreso"
-    )
-    if err_fi:
-        errores["fecha_ingreso"] = [err_fi]
-
-    fecha_cad, err_fc = _parsear_fecha(datos.get("fecha_caducidad"), "caducidad", obligatorio=False)
-    if err_fc:
-        errores["fecha_caducidad"] = [err_fc]
-
-    proveedor_id = _parsear_entero_positivo(datos.get("proveedor_id"))
-    proveedor = Proveedor.objects.filter(pk=proveedor_id).first() if proveedor_id else None
-
-    if errores:
-        return _respuesta_error(errores, status=422)
-
-    try:
-        lote = ingresar_lote(
-            producto=producto,
-            cantidad=cantidad,
-            costo_unitario_neto=costo_u,
-            fecha_ingreso=fecha_ingreso,
-            usuario=request.user,
-            proveedor=proveedor,
-            fecha_caducidad=fecha_cad,
-            referencia=str(datos.get("referencia") or "ING-MANUAL").strip()[:80],
-            observacion=str(datos.get("observacion") or "Ingreso manual de inventario").strip()[
-                :255
-            ],
-        )
-    except ErrorValidacionOperacion as exc:
-        return _respuesta_error(exc.errores, exc.mensaje, status=exc.status)
-
-    return JsonResponse(
-        {
-            "ok": True,
-            "data": {"id": lote.id, "numero_lote": lote.numero_lote},
-            "mensaje": f"Lote {lote.numero_lote} ingresado correctamente.",
-        },
-        status=201,
     )
 
 

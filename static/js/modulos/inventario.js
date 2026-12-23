@@ -9,12 +9,10 @@
   const puedeEditar = $app.data("puede-editar") === 1 || $app.data("puede-editar") === "1";
   const urlResumen = $app.data("url-resumen");
   const urlProductosDatos = $app.data("url-productos-datos");
-  const urlProductosCatalogo = $app.data("url-productos-catalogo");
   const urlProductoCrear = $app.data("url-producto-crear");
   const urlProductoEditarTpl = $app.data("url-producto-editar-tpl");
   const urlProductoEstadoTpl = $app.data("url-producto-estado-tpl");
   const urlLotesDatos = $app.data("url-lotes-datos");
-  const urlLoteIngresar = $app.data("url-lote-ingresar");
   const urlLoteAjustarTpl = $app.data("url-lote-ajustar-tpl");
   const urlLoteMermaTpl = $app.data("url-lote-merma-tpl");
   const urlKardexDatos = $app.data("url-kardex-datos");
@@ -24,7 +22,6 @@
   const moneda = (v, tipo) => Contable.moneda(v, tipo);
 
   const modalProducto = new bootstrap.Modal(document.getElementById("modalProducto"));
-  const modalLote = new bootstrap.Modal(document.getElementById("modalLote"));
   const modalAjuste = new bootstrap.Modal(document.getElementById("modalAjuste"));
   const modalMerma = new bootstrap.Modal(document.getElementById("modalMerma"));
 
@@ -38,21 +35,6 @@
       $("#kpi-inv-valor").text(moneda(d.valor_total));
       $("#kpi-inv-bajo-stock").text(d.bajo_stock);
       $("#kpi-inv-alertas").text(d.por_vencer + " / " + d.vencidos);
-    });
-  }
-
-  function cargarSelectProductosLote() {
-    Contable.ajax({ url: urlProductosCatalogo }).done(function (resp) {
-      if (!resp.ok) {
-        return;
-      }
-      const $sel = $("#lote-producto").empty();
-      $sel.append($("<option>").val("").text("Selecciona un producto"));
-      resp.data.forEach(function (p) {
-        $sel.append(
-          $("<option>").val(p.id).text(p.codigo + " – " + p.nombre)
-        );
-      });
     });
   }
 
@@ -422,32 +404,6 @@
     Contable.enviarJSON(url, payload).done(function (resp) {
       if (resp.ok) {
         modalProducto.hide();
-        Contable.mensaje("success", resp.mensaje);
-        refrescarTodo();
-      }
-    });
-  });
-
-  $("#btn-ingresar-lote").on("click", function () {
-    $("#form-lote")[0].reset();
-    $("#lote-fecha-ingreso").val($app.data("hoy"));
-    cargarSelectProductosLote();
-    modalLote.show();
-  });
-
-  $("#form-lote").on("submit", function (e) {
-    e.preventDefault();
-    Contable.enviarJSON(urlLoteIngresar, {
-      producto_id: $("#lote-producto").val(),
-      proveedor_id: $("#lote-proveedor").val() || null,
-      cantidad: $("#lote-cantidad").val(),
-      costo_unitario: $("#lote-costo").val(),
-      fecha_ingreso: $("#lote-fecha-ingreso").val(),
-      fecha_caducidad: $("#lote-fecha-caducidad").val() || null,
-      observacion: $("#lote-observacion").val(),
-    }).done(function (resp) {
-      if (resp.ok) {
-        modalLote.hide();
         Contable.mensaje("success", resp.mensaje);
         refrescarTodo();
       }

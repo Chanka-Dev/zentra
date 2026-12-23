@@ -14,7 +14,6 @@ urlpatterns = [
     path("inventario/productos/<int:pk>/editar/", views.producto_editar, name="producto_editar"),
     path("inventario/productos/<int:pk>/estado/", views.producto_estado, name="producto_estado"),
     path("inventario/lotes/datos/", views.lotes_datos, name="lotes_datos"),
-    path("inventario/lotes/ingresar/", views.lote_ingresar, name="lote_ingresar"),
     path("inventario/lotes/<int:pk>/ajustar/", views.lote_ajustar, name="lote_ajustar"),
     path("inventario/lotes/<int:pk>/merma/", views.lote_merma, name="lote_merma"),
     path("inventario/kardex/datos/", views.kardex_datos, name="kardex_datos"),

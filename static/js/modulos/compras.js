@@ -10,6 +10,7 @@
   const urlResumen = $app.data("url-resumen");
   const urlDatos = $app.data("url-datos");
   const urlCatalogo = $app.data("url-catalogo");
+  const urlProductoCrear = $app.data("url-producto-crear");
   const urlCrear = $app.data("url-crear");
   const urlDetalleTpl = $app.data("url-detalle-tpl");
   const urlRecibirTpl = $app.data("url-recibir-tpl");
@@ -22,6 +23,8 @@
   const modalCompra = new bootstrap.Modal(document.getElementById("modalCompra"));
   const modalDetalle = new bootstrap.Modal(document.getElementById("modalDetalleCompra"));
   const modalAnular = new bootstrap.Modal(document.getElementById("modalAnularCompra"));
+  const elModalNuevoProd = document.getElementById("modalNuevoProductoCompra");
+  const modalNuevoProducto = elModalNuevoProd ? new bootstrap.Modal(elModalNuevoProd) : null;
 
   let catalogo = [];
 
@@ -169,6 +172,100 @@
   });
 
   $("#btn-agregar-linea-compra").on("click", agregarLineaCompra);
+
+  function generarCodigoProducto() {
+    return "PRD-" + String(Date.now()).slice(-6);
+  }
+
+  $("#btn-compra-nuevo-producto").on("click", function () {
+    if (!modalNuevoProducto) {
+      return;
+    }
+    $("#form-compra-nuevo-producto")[0].reset();
+    $("#comp-prod-codigo").val(generarCodigoProducto());
+    $("#comp-prod-categoria").val("General");
+    $("#comp-prod-unidad").val("unidad");
+    $("#comp-prod-precio-compra").val("0.00");
+    $("#comp-prod-stock-min").val("5.00");
+    $("#comp-prod-errores").addClass("d-none").empty();
+    modalNuevoProducto.show();
+    setTimeout(function () {
+      $("#comp-prod-nombre").trigger("focus");
+    }, 200);
+  });
+
+  if (elModalNuevoProd) {
+    elModalNuevoProd.addEventListener("hidden.bs.modal", function () {
+      if (document.getElementById("modalCompra").classList.contains("show")) {
+        document.body.classList.add("modal-open");
+      }
+    });
+  }
+
+  $("#form-compra-nuevo-producto").on("submit", function (e) {
+    e.preventDefault();
+    const $errores = $("#comp-prod-errores").addClass("d-none").empty();
+    const payload = {
+      codigo: ($("#comp-prod-codigo").val() || "").trim(),
+      nombre: ($("#comp-prod-nombre").val() || "").trim(),
+      categoria: ($("#comp-prod-categoria").val() || "General").trim(),
+      unidad_medida: ($("#comp-prod-unidad").val() || "unidad").trim(),
+      precio_compra: $("#comp-prod-precio-compra").val() || "0.00",
+      precio_venta: $("#comp-prod-precio-venta").val(),
+      stock_minimo: $("#comp-prod-stock-min").val() || "5.00",
+      perecedero: $("#comp-prod-perecedero").is(":checked"),
+    };
+    const $btn = $("#btn-comp-guardar-producto").prop("disabled", true);
+    Contable.enviarJSON(urlProductoCrear, payload, "POST", {
+      omitirAlertaValidacion: true,
+      omitirToastError: true,
+    })
+      .done(function (resp) {
+        if (resp.ok && resp.data) {
+          const prod = resp.data;
+          catalogo.push(prod);
+          catalogo.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
+
+          $("#tabla-lineas-compra tbody select.linea-prod").each(function () {
+            const $sel = $(this);
+            const valorPrevio = $sel.val();
+            $sel.html(opcionesProductos());
+            $sel.val(valorPrevio);
+          });
+
+          let $filaDestino = $("#tabla-lineas-compra tbody tr")
+            .filter(function () {
+              return !$(this).find(".linea-prod").val();
+            })
+            .last();
+          if (!$filaDestino.length) {
+            agregarLineaCompra();
+            $filaDestino = $("#tabla-lineas-compra tbody tr").last();
+          }
+          $filaDestino.find(".linea-prod").val(String(prod.id));
+          if (prod.precio_compra && Number(prod.precio_compra) > 0) {
+            $filaDestino.find(".linea-costo").val(prod.precio_compra);
+          }
+          recalcularCompra();
+
+          if (modalNuevoProducto) {
+            modalNuevoProducto.hide();
+          }
+          Contable.mensaje("success", resp.mensaje || "Producto creado y agregado.");
+        }
+      })
+      .fail(function (xhr) {
+        const datos = (xhr && xhr.responseJSON) || {};
+        const lista = Object.values(datos.errores || {}).flat();
+        const mensaje = lista.length
+          ? lista.join(" ")
+          : datos.mensaje || "No fue posible registrar el producto.";
+        $errores.text(mensaje).removeClass("d-none");
+      })
+      .always(function () {
+        $btn.prop("disabled", false);
+      });
+  });
   $("#tabla-lineas-compra").on("click", ".btn-quitar-linea", function () {
     $(this).closest("tr").remove();
     recalcularCompra();

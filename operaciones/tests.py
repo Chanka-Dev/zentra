@@ -443,6 +443,16 @@ class OperacionesIntegracionTests(TestCase):
             self.assertNotIn(" style=", html)
             self.assertNotIn("https://", html)
             self.assertIn("/contable/operaciones/", html)
+            if url.endswith("/inventario/"):
+                self.assertNotIn('id="modalLote"', html)
+                self.assertNotIn('id="btn-ingresar-lote"', html)
+                self.assertIn('href="/contable/operaciones/compras/"', html)
+            if url.endswith("/compras/"):
+                self.assertIn('id="modalNuevoProductoCompra"', html)
+                self.assertIn(
+                    'data-url-producto-crear="/contable/operaciones/inventario/productos/crear/"',
+                    html,
+                )
             if url.endswith("/pos/"):
                 self.assertIn('id="modalNuevoClientePos"', html)
                 self.assertIn(
